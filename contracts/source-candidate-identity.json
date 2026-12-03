@@ -3,15 +3,15 @@
   "authorityRepository": "AkuBrowser",
   "components": {
     "akuBridge": {
-      "version": "0.9.24",
-      "chromeVersion": "0.9.24.0",
-      "runtimeRevision": "source-adapters-v151",
+      "version": "0.9.25",
+      "chromeVersion": "0.9.25.0",
+      "runtimeRevision": "source-adapters-v152",
       "focusPolicyRevision": "quiet-containment-only-v2",
       "contractVersion": "aku-browser.bridge.v2"
     },
     "akuSidecar": {
       "version": "0.9.0",
-      "runtimeRevision": "source-adapters-v151"
+      "runtimeRevision": "source-adapters-v152"
     }
   }
 }
