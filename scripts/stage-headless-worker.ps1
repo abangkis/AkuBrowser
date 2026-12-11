@@ -6,7 +6,8 @@ param(
     [string] $WorkerLicensePath = "",
     [string] $PinPath = "",
     [string] $ArchivePath = "",
-    [string] $CacheRoot = ""
+    [string] $CacheRoot = "",
+    [switch] $QuietVerification
 )
 
 $ErrorActionPreference = "Stop"
@@ -214,9 +215,13 @@ Assert-True ($actualArchiveHash -eq $expectedArchiveHash) "Node.js official dist
 
 $sourceFiles = @(Get-ChildItem -LiteralPath $SourceDirectory -Recurse -File -Force | Where-Object {
     $relativePath = [Uri]::UnescapeDataString(([Uri]((Get-FullPath $SourceDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar)).MakeRelativeUri([Uri]$_.FullName).ToString())
+    if ($QuietVerification -and ($relativePath -in @('worker.mjs', 'chrome.mjs', 'windowed-identity.mjs') -or $relativePath.StartsWith('native-pilot/'))) { return $false }
     $relativePath -notmatch '(^|/)(test|node_modules|\.git)/' -and $_.Name -notmatch '\.test\.(mjs|cjs|js)$'
 })
 Assert-True ($sourceFiles.Count -gt 0) "No headless worker runtime sources were found in $SourceDirectory"
+if ($QuietVerification) {
+    Assert-True (Test-Path -LiteralPath (Join-Path $SourceDirectory 'quiet-worker.mjs') -PathType Leaf) "Quiet verification requires quiet-worker.mjs."
+}
 Assert-NoReparsePoints $SourceDirectory "Headless worker source"
 $workerLicenseItem = Get-Item -LiteralPath $WorkerLicensePath -Force
 Assert-True (($workerLicenseItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) "AkuSidecar source license is a reparse point: $WorkerLicensePath"

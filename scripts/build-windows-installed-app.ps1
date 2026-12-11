@@ -3,7 +3,8 @@ param(
     [string] $OutputRoot = "",
     [string] $ChromiumRoot = "",
     [string] $C2paToolPath = "",
-    [switch] $AllowDirty
+    [switch] $AllowDirty,
+    [switch] $QuietVerification
 )
 
 . (Join-Path $PSScriptRoot 'source-cache.ps1')
@@ -125,7 +126,7 @@ Assert-True (Test-Path -LiteralPath $bridgeRoot -PathType Container) "AkuBridge 
 Assert-True (Test-Path -LiteralPath $sidecarRoot -PathType Container) "AkuSidecar source root was not found: $sidecarRoot"
 
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
-    $OutputRoot = Join-Path $browserRoot "artifacts"
+    $OutputRoot = if ($QuietVerification) { Join-Path $browserRoot "build" } else { Join-Path $browserRoot "artifacts" }
 }
 if ([string]::IsNullOrWhiteSpace($ChromiumRoot)) {
     $ChromiumRoot = Join-Path $sidecarRoot "runtime\chromium"
@@ -153,7 +154,13 @@ Assert-True ($installedApp.signedInstaller -eq $false) "The v0.9.0 release lane 
 Assert-True ([int]$installedApp.database.currentSchemaVersion -gt 0) "installedApp must declare the current Sidecar database schema."
 Assert-True ([string]$installedApp.database.rollbackStatus -eq "not-implemented") "installedApp must not claim database rollback before tuple rollback exists."
 
-& node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") $workspaceRoot | Out-Null
+$components = $release.components
+$identityArgs = @($workspaceRoot)
+if ($QuietVerification) {
+    $components = (Read-Json (Join-Path $browserRoot "contracts/source-candidate-identity.json")).components
+    $identityArgs += "--source-candidate"
+}
+& node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") @identityArgs | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract check failed before installed-app build." }
 & node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Bridge identity registry validation failed." }
@@ -172,10 +179,10 @@ $extensionOrigin = "chrome-extension://$extensionId/"
 
 Assert-True ([string]$release.distribution.authorityRepository -eq "AkuBrowser") "AkuBrowser is not the declared distribution authority."
 Assert-True ([string]$release.distribution.windows.architecture -eq "x64") "The release manifest does not describe Windows x64."
-Assert-True ([string]$release.components.akuBridge.version -eq [string]$bridgePackage.version) "AkuBridge package version differs from the release tuple."
-Assert-True ([string]$release.components.akuBridge.chromeVersion -eq [string]$bridgeManifest.version) "AkuBridge Chrome version differs from the release tuple."
-Assert-True ([string]$release.components.akuBridge.version -eq [string]$bridgeManifest.version_name) "AkuBridge product version differs from its manifest version name."
-Assert-True ($sidecarDomain -match ('ApplicationVersion\s*=\s*"' + [regex]::Escape([string]$release.components.akuSidecar.version) + '"')) "AkuSidecar version differs from the release tuple."
+Assert-True ([string]$components.akuBridge.version -eq [string]$bridgePackage.version) "AkuBridge package version differs from the release tuple."
+Assert-True ([string]$components.akuBridge.chromeVersion -eq [string]$bridgeManifest.version) "AkuBridge Chrome version differs from the release tuple."
+Assert-True ([string]$components.akuBridge.version -eq [string]$bridgeManifest.version_name) "AkuBridge product version differs from its manifest version name."
+Assert-True ($sidecarDomain -match ('ApplicationVersion\s*=\s*"' + [regex]::Escape([string]$components.akuSidecar.version) + '"')) "AkuSidecar version differs from the release tuple."
 
 $sourceState = Get-SourceState
 Assert-NoReparsePoints $bridgeRoot "AkuBridge source"
@@ -211,6 +218,7 @@ $c2paVersionText = (& $C2paToolPath --version | Out-String).Trim()
 Assert-True ($LASTEXITCODE -eq 0 -and $c2paVersionText -eq "c2patool $($c2paPin.version)") "c2patool version differs from the release pin: $c2paVersionText"
 
 $artifactName = "AkuBrowser-$($release.version)-windows-x64-installed-app"
+if ($QuietVerification) { $artifactName += "-quiet-verification" }
 $artifactRoot = Join-Path $OutputRoot $artifactName
 $versionRoot = Join-Path $artifactRoot (Join-Path "runtime\versions" ([string]$release.version))
 $artifactCreated = $false
@@ -264,7 +272,7 @@ try {
     }
 
     $headlessWorkerDirectory = Join-Path $versionRoot "headless-worker"
-    $headlessWorkerResultText = & (Join-Path $PSScriptRoot "stage-headless-worker.ps1") -DestinationDirectory $headlessWorkerDirectory
+    $headlessWorkerResultText = & (Join-Path $PSScriptRoot "stage-headless-worker.ps1") -DestinationDirectory $headlessWorkerDirectory -QuietVerification:$QuietVerification
     $headlessWorkerProvenance = ($headlessWorkerResultText | Out-String) | ConvertFrom-Json
     Assert-True ([string]$headlessWorkerProvenance.status -eq "ok") "Headless collection worker staging did not report success."
 
@@ -315,7 +323,7 @@ try {
     $bridgeVerificationText = & node (Join-Path $bridgeRoot "scripts\verify-extension-package.mjs")
     if ($LASTEXITCODE -ne 0) { throw "AkuBridge package verification failed." }
     $bridgeVerification = ($bridgeVerificationText | Out-String) | ConvertFrom-Json
-    Assert-True ([string]$bridgeVerification.version -eq [string]$release.components.akuBridge.version) "Verified AkuBridge version differs from the release tuple."
+    Assert-True ([string]$bridgeVerification.version -eq [string]$components.akuBridge.version) "Verified AkuBridge version differs from the release tuple."
     $bridgeOutput = Join-Path $versionRoot "AkuBridge"
     New-Item -ItemType Directory -Force -Path $bridgeOutput | Out-Null
     foreach ($file in @($bridgeVerification.files)) {
@@ -390,8 +398,8 @@ try {
         platform = "windows-x64"
         version = [string]$release.version
         chromiumVersion = [string]$pin.version
-        bridgeVersion = [string]$release.components.akuBridge.version
-        bridgeContract = [string]$release.components.akuBridge.contractVersion
+        bridgeVersion = [string]$components.akuBridge.version
+        bridgeContract = [string]$components.akuBridge.contractVersion
         sidecarPath = "AkuSidecar.exe"
         headlessWorkerPath = "headless-worker"
         configPath = "config/sidecar.json"
@@ -421,6 +429,7 @@ try {
         }
         payload = $payload
     }
+    if ($QuietVerification) { $manifest.Remove("headlessWorkerPath") }
     $versionManifestPath = Join-Path $versionRoot "manifest.json"
     Write-Utf8NoBom $versionManifestPath ($manifest | ConvertTo-Json -Depth 12)
 
@@ -443,9 +452,15 @@ try {
     Assert-True ([string]$probe.status -eq "ok") "Staged AkuSidecar candidate probe is not ready."
     Assert-True ([string]$probe.version -eq [string]$release.version) "Staged AkuSidecar candidate version differs from the release tuple."
     Assert-True ([string]$probe.runtime -eq "go") "Staged AkuSidecar candidate runtime is unexpected."
-    Assert-True ([string]$probe.bridgeContractVersion -eq [string]$release.components.akuBridge.contractVersion) "Staged AkuSidecar Bridge contract differs from the release tuple."
+    Assert-True ([string]$probe.bridgeContractVersion -eq [string]$components.akuBridge.contractVersion) "Staged AkuSidecar Bridge contract differs from the release tuple."
     Assert-True ([int]$probe.configVersion -eq 1) "Staged AkuSidecar config contract is unexpected."
-    Assert-True ([int]$probe.databaseSchemaVersion -eq [int]$installedApp.database.currentSchemaVersion) "Staged AkuSidecar database schema differs from the installed-app contract."
+    $databaseContract = $installedApp.database
+    if ($QuietVerification) {
+        Assert-True ([int]$probe.databaseSchemaVersion -gt 0) "Candidate must report a database schema."
+        $databaseContract = [ordered]@{ currentSchemaVersion = [int]$probe.databaseSchemaVersion; rollbackStatus = "not-implemented" }
+    } else {
+        Assert-True ([int]$probe.databaseSchemaVersion -eq [int]$installedApp.database.currentSchemaVersion) "Staged AkuSidecar database schema differs from the installed-app contract."
+    }
 
     $runtimeDirectory = Join-Path $artifactRoot "runtime"
     New-Item -ItemType Directory -Force -Path $runtimeDirectory | Out-Null
@@ -477,9 +492,9 @@ try {
         version = [string]$release.version
         platform = "windows-x64"
         format = "installed-app-tuple"
-        status = "stable-unsigned"
+        status = if ($QuietVerification) { "verification-only" } else { "stable-unsigned" }
         signedInstaller = $false
-        installerStatus = "release-ready-unsigned"
+        installerStatus = if ($QuietVerification) { "not-for-installation" } else { "release-ready-unsigned" }
         sourceCommits = $sourceState.commits
         sourceDirty = @($sourceState.dirty)
         bridgeIdentity = [ordered]@{
@@ -496,7 +511,7 @@ try {
             pinSha256 = Get-Sha256 $pinPath
             executableSha256 = $chromiumHash
         }
-        database = $installedApp.database
+        database = $databaseContract
         payload = [ordered]@{
             root = "runtime/versions/$($release.version)"
             fileCount = $payload.Count

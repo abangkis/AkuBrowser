@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string] $ArtifactDirectory
+    [string] $ArtifactDirectory,
+    [switch] $QuietVerification
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,7 +47,11 @@ Assert-True (Test-Path -LiteralPath $ArtifactDirectory -PathType Container) "Art
 $current = Read-Json (Join-Path $ArtifactDirectory "runtime\current.json")
 $installManifest = Read-Json (Join-Path $ArtifactDirectory "install-manifest.json")
 Assert-True ($current.schemaVersion -eq 1) "Active pointer schema is unexpected."
-Assert-True ([string]$installManifest.status -eq "stable-unsigned" -and [string]$installManifest.installerStatus -eq "release-ready-unsigned" -and $installManifest.signedInstaller -eq $false) "Artifact release trust state is invalid."
+if ($QuietVerification) {
+    Assert-True ($installManifest.status -eq "verification-only" -and $installManifest.installerStatus -eq "not-for-installation" -and $installManifest.signedInstaller -eq $false) "Expected a Quiet verification tuple."
+} else {
+    Assert-True ([string]$installManifest.status -eq "stable-unsigned" -and [string]$installManifest.installerStatus -eq "release-ready-unsigned" -and $installManifest.signedInstaller -eq $false) "Artifact release trust state is invalid."
+}
 Assert-True ([string]$installManifest.bridgeIdentity.profile -eq "production-app") "Install provenance does not select production-app."
 Assert-True ([int]$installManifest.database.currentSchemaVersion -gt 0 -and [string]$installManifest.database.rollbackStatus -eq "not-implemented") "Install provenance claims an invalid database contract."
 
@@ -66,7 +71,16 @@ Assert-True ($manifest.windowsCaptureSplit -eq $true -and $manifest.health.port 
 Assert-True ($manifest.version -eq $current.version) "Active pointer and bundle manifest versions differ."
 Assert-True ($manifest.bridgeIdentity.profile -eq "production-app" -and $manifest.bridgeIdentity.distribution -eq "installed-app") "Bundle manifest Bridge identity is not production-app installed-app."
 Assert-True ($manifest.bridgeIdentity.runtimeLifecycle -eq "managed" -and $manifest.bridgeIdentity.runtimeAcquisition -eq "bundled-installer") "Bundle manifest Bridge lifecycle metadata is unexpected."
-Assert-True ([string]$manifest.headlessWorkerPath -eq "headless-worker") "Bundle manifest does not identify the adjacent headless worker runtime."
+if ($QuietVerification) {
+    Assert-True ($null -eq $manifest.headlessWorkerPath) "Quiet verification tuple advertises a Headless runtime."
+    foreach ($legacy in @("worker.mjs", "chrome.mjs", "windowed-identity.mjs", "native-pilot")) {
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot "headless-worker/$legacy"))) "Legacy worker asset in Quiet verification tuple: $legacy"
+    }
+    $workerEntry = "quiet-worker.mjs"
+} else {
+    Assert-True ([string]$manifest.headlessWorkerPath -eq "headless-worker") "Bundle manifest does not identify the adjacent headless worker runtime."
+    $workerEntry = "worker.mjs"
+}
 Assert-True ($manifest.storage.userDataRoot -eq "local-app-data" -and $manifest.storage.browserProfileRoot -eq "local-app-data") "Bundle storage roots are not local-app-data."
 Assert-True ($manifest.health.host -eq "127.0.0.1" -and $manifest.health.path -eq "/api/health" -and $manifest.health.timeoutMs -ge 1000) "Bundle health contract is not bounded loopback health."
 
@@ -80,7 +94,7 @@ foreach ($required in @(
     "runtime\versions\$($current.version)\chromium\bin\chrome.exe",
     "runtime\versions\$($current.version)\c2patool.exe",
     "runtime\versions\$($current.version)\headless-worker\node.exe",
-    "runtime\versions\$($current.version)\headless-worker\worker.mjs",
+    "runtime\versions\$($current.version)\headless-worker\$workerEntry",
     "runtime\versions\$($current.version)\headless-worker\node.pin.json",
     "runtime\versions\$($current.version)\headless-worker\LICENSE",
     "runtime\versions\$($current.version)\headless-worker\LICENSE-AkuSidecar",
@@ -133,6 +147,20 @@ Assert-True ([string]$headlessWorkerPin.officialDistributionUrl -like "https://n
 Assert-True ([string]$installManifest.provenance.headlessWorker.nodeSha256 -eq [string]$headlessWorkerPin.nodeSha256 -and [string]$installManifest.provenance.headlessWorker.distributionSha256 -eq [string]$headlessWorkerPin.distributionSha256) "Install provenance and headless worker pin differ."
 Assert-True ([string]$installManifest.provenance.headlessWorker.nodeVersion -eq [string]$headlessWorkerPin.nodeVersion -and [string]$installManifest.provenance.headlessWorker.officialDistributionUrl -eq [string]$headlessWorkerPin.officialDistributionUrl) "Install provenance records a different Node.js distribution."
 Assert-True (@($installManifest.provenance.headlessWorker.licenses).Count -eq 2) "Install provenance does not record both Node.js and AkuSidecar worker licenses."
+if ($QuietVerification) {
+    $init = @{
+        id = 1; type = "init"; backend = "browser_quiet_hidden"
+        chromeVersion = @{ product = "Fixture" }
+        bridgePath = Join-Path $versionRoot $manifest.bridgeExtensionPath
+    } | ConvertTo-Json -Compress
+    $requests = @($init, '{"id":2,"type":"shutdown"}')
+    $replies = @($requests | & $headlessNodePath (Join-Path $versionRoot "headless-worker/$workerEntry"))
+    Assert-True ($LASTEXITCODE -eq 0 -and $replies.Count -eq 2) "Packaged Quiet worker did not complete the protocol exchange."
+    $started = $replies[0] | ConvertFrom-Json
+    $stopped = $replies[1] | ConvertFrom-Json
+    Assert-True ($started.id -eq 1 -and $started.ok -eq $true -and $started.result.workerDriver.name -eq "aku-quiet-worker" -and $started.result.workerDriver.protocolVersion -eq 1) "Packaged Quiet worker failed to initialize."
+    Assert-True ($stopped.id -eq 2 -and $stopped.ok -eq $true -and $stopped.result.stopped -eq $true) "Packaged Quiet worker failed to shut down."
+}
 $config = Read-Json (Join-Path $versionRoot "config\sidecar.json")
 Assert-True (@($config.bridge.trustedExtensionOrigins).Count -eq 1 -and [string]$config.bridge.trustedExtensionOrigins[0] -eq [string]$manifest.bridgeIdentity.origin) "Sidecar config does not trust exactly the manifest Bridge origin."
 Assert-True ($config.deployment.mode -eq "production-installed-app" -and $config.deployment.runtimeInstallKind -eq "installed" -and $config.deployment.bridgeIdentityProfile -eq "production-app") "Sidecar config does not record installed-app production metadata."

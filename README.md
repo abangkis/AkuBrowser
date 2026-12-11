@@ -39,7 +39,7 @@ from v0.9.0 RC8.
 
 AkuBrowser turns bounded samples from the user's chosen social feeds into one finite, source-backed Timeline. The current source registry supports four adapters: X, LinkedIn, Facebook, and opt-in Instagram. It is designed for people who want to keep up without surrendering their attention to another infinite feed.
 
-Its cross-author semantic Event Engine treats the underlying event—not the number of posts about it—as the unit of attention. When different authors or sources report the same specific occurrence, AkuBrowser can collapse the repetition while preserving the reports for inspection and correction. The user reads the change once instead of paying the same attention cost again for every account that repeated it.
+Its cross-author semantic Event Engine treats the underlying eventâ€”not the number of posts about itâ€”as the unit of attention. When different authors or sources report the same specific occurrence, AkuBrowser can collapse the repetition while preserving the reports for inspection and correction. The user reads the change once instead of paying the same attention cost again for every account that repeated it.
 
 Its AI Signals layer adds a separate, explicitly uncertain view of AI origin.
 A local deterministic pass can annotate retained text immediately, while an
@@ -147,6 +147,16 @@ checksum. Automated checks validate the tuple, hashes, launcher, and PE
 structure; the broader clean-machine matrix remains documented in the [stable
 release checklist](docs/stable-release-checklist.md).
 
+To build a local Quiet verification package from the source-candidate identity, run:
+
+```powershell
+./scripts/build-windows-installed-app.ps1 -QuietVerification
+./scripts/test-windows-installed-app-builder.ps1 -QuietVerification `
+  -ArtifactDirectory ./build/AkuBrowser-0.9.0-windows-x64-installed-app-quiet-verification
+```
+
+The package includes the pinned Node runtime, Quiet worker, and Bridge assets. The verifier checks their hashes and initializes the packaged worker. The legacy Headless launcher is excluded. Use a disposable profile for interactive testing on port 11122.
+
 ### Historical portable preview build
 
 The following commands reproduce the pre-v0.9.0 portable recovery lane; they
@@ -192,7 +202,7 @@ silicon.
 Codex accelerated architecture, implementation, live debugging, tests,
 documentation, and release preparation. In the running product, GPT-5.6 powers
 schema-bound Acquisition Planning, Candidate Evaluation, Semantic Event
-Resolution, and AI Deep Detection. AkuSidecar—not the model—remains responsible
+Resolution, and AI Deep Detection. AkuSidecarâ€”not the modelâ€”remains responsible
 for permissions, budgets, validation, preference authority, SQLite state, and
 final composition.
 
