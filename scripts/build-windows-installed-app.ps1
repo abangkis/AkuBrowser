@@ -247,7 +247,9 @@ try {
         $env:GOTMPDIR = $sourceBuildEnvironment.TempDirectory
         Push-Location $sidecarRoot
         try {
-            & go build -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
+            $sidecarFlags = @()
+            if ($QuietVerification) { $sidecarFlags += @("-tags", "without_legacy_headless") }
+            & go build @sidecarFlags -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
             if ($LASTEXITCODE -ne 0) { throw "AkuSidecar release build failed." }
             & go build -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "aku-reader-broker.exe") .\cmd\aku-reader-broker
             if ($LASTEXITCODE -ne 0) { throw "Windows reader activation broker release build failed." }
@@ -271,10 +273,10 @@ try {
         }
     }
 
-    $headlessWorkerDirectory = Join-Path $versionRoot "headless-worker"
-    $headlessWorkerResultText = & (Join-Path $PSScriptRoot "stage-headless-worker.ps1") -DestinationDirectory $headlessWorkerDirectory -QuietVerification:$QuietVerification
-    $headlessWorkerProvenance = ($headlessWorkerResultText | Out-String) | ConvertFrom-Json
-    Assert-True ([string]$headlessWorkerProvenance.status -eq "ok") "Headless collection worker staging did not report success."
+    $captureWorkerDirectory = Join-Path $versionRoot "capture-worker"
+    $captureWorkerResultText = & (Join-Path $PSScriptRoot "stage-capture-worker.ps1") -DestinationDirectory $captureWorkerDirectory -QuietVerification:$QuietVerification
+    $captureWorkerProvenance = ($captureWorkerResultText | Out-String) | ConvertFrom-Json
+    Assert-True ([string]$captureWorkerProvenance.status -eq "ok") "Capture worker staging did not report success."
 
     $versionC2pa = Join-Path $versionRoot "c2patool.exe"
     Copy-Item -LiteralPath $C2paToolPath -Destination $versionC2pa -Force
@@ -401,7 +403,7 @@ try {
         bridgeVersion = [string]$components.akuBridge.version
         bridgeContract = [string]$components.akuBridge.contractVersion
         sidecarPath = "AkuSidecar.exe"
-        headlessWorkerPath = "headless-worker"
+        captureWorkerPath = "capture-worker"
         configPath = "config/sidecar.json"
         chromiumPath = $chromiumExecutableRelative
         windowsCaptureSplit = $true
@@ -429,7 +431,7 @@ try {
         }
         payload = $payload
     }
-    if ($QuietVerification) { $manifest.Remove("headlessWorkerPath") }
+    if (-not $QuietVerification) { $manifest.headlessWorkerPath = "capture-worker/headless/worker" }
     $versionManifestPath = Join-Path $versionRoot "manifest.json"
     Write-Utf8NoBom $versionManifestPath ($manifest | ConvertTo-Json -Depth 12)
 
@@ -520,16 +522,16 @@ try {
         }
         rootFiles = $rootFiles
         provenance = [ordered]@{
-            headlessWorker = [ordered]@{
+            captureWorker = [ordered]@{
                 protocol = 1
-                nodeVersion = [string]$headlessWorkerProvenance.nodeVersion
-                nodeSha256 = [string]$headlessWorkerProvenance.nodeSha256
-                distributionSha256 = [string]$headlessWorkerProvenance.distributionSha256
-                workerLicenseSha256 = [string]$headlessWorkerProvenance.workerLicenseSha256
-                officialDistributionUrl = [string]$headlessWorkerProvenance.officialDistributionUrl
+                nodeVersion = [string]$captureWorkerProvenance.nodeVersion
+                nodeSha256 = [string]$captureWorkerProvenance.nodeSha256
+                distributionSha256 = [string]$captureWorkerProvenance.distributionSha256
+                workerLicenseSha256 = [string]$captureWorkerProvenance.workerLicenseSha256
+                officialDistributionUrl = [string]$captureWorkerProvenance.officialDistributionUrl
                 licenses = @(
-                    "runtime/versions/$($release.version)/headless-worker/LICENSE",
-                    "runtime/versions/$($release.version)/headless-worker/LICENSE-AkuSidecar"
+                    "runtime/versions/$($release.version)/capture-worker/LICENSE",
+                    "runtime/versions/$($release.version)/capture-worker/LICENSE-AkuSidecar"
                 )
             }
             c2patool = [ordered]@{

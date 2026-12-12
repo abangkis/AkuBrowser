@@ -3,14 +3,19 @@ param()
 
 $ErrorActionPreference = "Stop"
 $browserRoot = Split-Path -Parent $PSScriptRoot
-$testRoot = Join-Path $browserRoot ("build\headless-worker-packaging-tests\" + [Guid]::NewGuid().ToString("n"))
-$sourceRoot = Join-Path $testRoot "source"
+$testRoot = Join-Path $browserRoot ("build\capture-worker-packaging-tests\" + [Guid]::NewGuid().ToString("n"))
+$collection = Join-Path $testRoot "source"
+$sourceRoot = Join-Path $collection 'headless/worker'
+$shared = Join-Path $collection 'workerassets/shared'
+New-Item -ItemType Directory -Path $shared -Force | Out-Null
+$sharedFiles = @('quiet-worker.mjs','worker-runtime.mjs')
+foreach ($file in $sharedFiles) { [IO.File]::WriteAllText((Join-Path $shared $file), 'export default 1;') }
 $archiveRoot = Join-Path $testRoot "archive"
 $archivePath = Join-Path $testRoot "fixture-node.zip"
 $pinPath = Join-Path $testRoot "node.pin.json"
 $workerLicensePath = Join-Path $testRoot "AkuSidecar-LICENSE"
-$destination = Join-Path $testRoot "output\headless-worker"
-$helperPath = Join-Path $PSScriptRoot "stage-headless-worker.ps1"
+$destination = Join-Path $testRoot "output\capture-worker"
+$helperPath = Join-Path $PSScriptRoot "stage-capture-worker.ps1"
 
 function Assert-True([bool] $Condition, [string] $Message) {
     if (-not $Condition) { throw $Message }
@@ -34,6 +39,7 @@ New-Item -ItemType Directory -Force -Path $fixtureDistribution, $fixtureVendor, 
 [IO.File]::WriteAllText((Join-Path $fixtureTest "worker.test.mjs"), "throw new Error('test files must not ship');`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $fixtureNodeModules "package.js"), "throw new Error('node_modules must not ship');`n", [Text.UTF8Encoding]::new($false))
 $productionHelpers = @(
+    "chrome.mjs", "windowed-identity.mjs", "source-concurrent-adapter.mjs",
     "native-pilot/owner.mjs",
     "native-pilot/shared/x-qa-helper.mjs",
     "native-pilot/shared/worker.test-helper.mjs"
@@ -70,15 +76,15 @@ $pin = [ordered]@{
 try {
     $stageText = & $helperPath `
         -DestinationDirectory $destination `
-        -SourceDirectory $sourceRoot `
+        -SourceDirectory $collection `
         -WorkerLicensePath $workerLicensePath `
         -PinPath $pinPath `
         -ArchivePath $archivePath `
-        -CacheRoot (Join-Path $browserRoot ("build\headless-worker-packaging-tests\cache\" + [Guid]::NewGuid().ToString("n")))
+        -CacheRoot (Join-Path $browserRoot ("build\capture-worker-packaging-tests\cache\" + [Guid]::NewGuid().ToString("n")))
     $result = ($stageText | Out-String) | ConvertFrom-Json
     $manifestPath = Join-Path $destination "node.pin.json"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    Assert-True ($result.status -eq "ok") "Headless worker fixture staging did not report success."
+    Assert-True ($result.status -eq "ok") "Capture worker fixture staging did not report success."
     Assert-True ($manifest.protocol -eq 1 -and $manifest.nodeVersion -eq $nodeVersion) "Packaged Node.js pin protocol or version is incorrect."
     Assert-True ($manifest.distributionSha256 -eq $archiveHash) "Packaged Node.js pin does not retain the verified archive digest."
     Assert-True ($manifest.officialDistributionUrl -eq $pin.officialDistributionUrl -and $manifest.officialChecksumUrl -eq $pin.officialChecksumUrl) "Packaged Node.js pin does not retain official distribution provenance."
@@ -88,16 +94,17 @@ try {
     Assert-True (Test-Path -LiteralPath (Join-Path $destination "LICENSE-AkuSidecar") -PathType Leaf) "The AkuSidecar worker license was not staged."
     Assert-True ($manifest.licenseSha256 -eq ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $destination "LICENSE")).Hash.ToLowerInvariant())) "Packaged license digest does not match the staged upstream license file."
     Assert-True ($result.workerLicenseSha256 -eq ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $destination "LICENSE-AkuSidecar")).Hash.ToLowerInvariant())) "Staging result does not report the copied AkuSidecar worker license hash."
-    Assert-True (Test-Path -LiteralPath (Join-Path $destination "worker.mjs") -PathType Leaf) "worker.mjs was not staged."
-    Assert-True (Test-Path -LiteralPath (Join-Path $destination "worker-helper.mjs") -PathType Leaf) "Sibling worker module was not staged."
-    Assert-True (Test-Path -LiteralPath (Join-Path $destination "vendor\source.js") -PathType Leaf) "Vendored worker dependency was not staged."
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $destination "test") -PathType Container)) "Worker test files leaked into the runtime package."
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $destination "node_modules") -PathType Container)) "Worker node_modules leaked into the runtime package."
+    $legacy = Join-Path $destination "headless/worker"
+    Assert-True (Test-Path -LiteralPath (Join-Path $legacy "worker.mjs") -PathType Leaf) "worker.mjs was not staged."
+    Assert-True (Test-Path -LiteralPath (Join-Path $legacy "worker-helper.mjs") -PathType Leaf) "Sibling worker module was not staged."
+    Assert-True (Test-Path -LiteralPath (Join-Path $legacy "vendor\source.js") -PathType Leaf) "Vendored worker dependency was not staged."
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $legacy "test") -PathType Container)) "Worker test files leaked into the runtime package."
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $legacy "node_modules") -PathType Container)) "Worker node_modules leaked into the runtime package."
     foreach ($relativePath in $colocatedTests) {
-        Assert-True (-not (Test-Path -LiteralPath (Join-Path $destination $relativePath))) "Colocated worker test leaked into the runtime package: $relativePath"
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $legacy $relativePath))) "Colocated worker test leaked into the runtime package: $relativePath"
     }
     foreach ($relativePath in $expectedSources) {
-        $stagedPath = Join-Path $destination $relativePath
+        $stagedPath = Join-Path $legacy $relativePath
         Assert-True (Test-Path -LiteralPath $stagedPath -PathType Leaf) "Production worker source was not staged: $relativePath"
         $sourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $sourceRoot $relativePath)).Hash
         $stagedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $stagedPath).Hash
@@ -106,24 +113,24 @@ try {
     $stagedFiles = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Force | ForEach-Object {
         $_.FullName.Substring($destination.Length + 1).Replace('\', '/')
     })
-    $expectedFiles = $expectedSources + @("node.exe", "LICENSE", "LICENSE-AkuSidecar", "node.pin.json")
+    $expectedFiles = @($expectedSources | ForEach-Object { "headless/worker/$_" }) + @($sharedFiles | ForEach-Object { "workerassets/shared/$_" }) + @("node.exe", "LICENSE", "LICENSE-AkuSidecar", "node.pin.json")
     Assert-True (@(Compare-Object $expectedFiles $stagedFiles).Count -eq 0) "Staged runtime inventory differs from the expected production payload."
-    Assert-True ([int]$result.workerSourceFiles -eq $expectedSources.Count) "Staging source count includes excluded files or omits production sources."
+    Assert-True ([int]$result.workerSourceFiles -eq ($expectedSources.Count + $sharedFiles.Count)) "Staging source count includes excluded files or omits production sources."
 
     $badPinPath = Join-Path $testRoot "bad-node.pin.json"
     $pin.distributionSha256 = "0" * 64
     $badPin = $pin
     [IO.File]::WriteAllText($badPinPath, ($badPin | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
-    $badDestination = Join-Path $testRoot "bad-output\headless-worker"
+    $badDestination = Join-Path $testRoot "bad-output\capture-worker"
     $rejected = $false
     try {
         & $helperPath `
             -DestinationDirectory $badDestination `
-            -SourceDirectory $sourceRoot `
+            -SourceDirectory $collection `
             -WorkerLicensePath $workerLicensePath `
             -PinPath $badPinPath `
             -ArchivePath $archivePath `
-            -CacheRoot (Join-Path $browserRoot ("build\headless-worker-packaging-tests\cache\" + [Guid]::NewGuid().ToString("n"))) | Out-Null
+            -CacheRoot (Join-Path $browserRoot ("build\capture-worker-packaging-tests\cache\" + [Guid]::NewGuid().ToString("n"))) | Out-Null
     }
     catch { $rejected = $true }
     Assert-True $rejected "A mismatched official distribution digest was not rejected."
@@ -146,7 +153,7 @@ finally {
         $fullTestRoot = [IO.Path]::GetFullPath($testRoot)
         $buildRoot = [IO.Path]::GetFullPath((Join-Path $browserRoot "build")).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
         if (-not $fullTestRoot.StartsWith($buildRoot, [StringComparison]::OrdinalIgnoreCase)) {
-            throw "Refusing to remove the headless worker test fixture outside Browser/build: $fullTestRoot"
+            throw "Refusing to remove the capture worker test fixture outside Browser/build: $fullTestRoot"
         }
         Remove-Item -LiteralPath $testRoot -Recurse -Force
     }

@@ -83,6 +83,7 @@ type BundleManifest struct {
 	ConfigPath          string         `json:"configPath"`
 	ChromiumPath        string         `json:"chromiumPath"`
 	WindowsCaptureSplit bool           `json:"windowsCaptureSplit,omitempty"`
+	CaptureWorkerPath   string         `json:"captureWorkerPath,omitempty"`
 	HeadlessWorkerPath  string         `json:"headlessWorkerPath,omitempty"`
 	BridgeExtensionPath string         `json:"bridgeExtensionPath"`
 	BridgeIdentity      BridgeIdentity `json:"bridgeIdentity"`
@@ -261,7 +262,26 @@ func (m BundleManifest) validate() error {
 			}
 		}
 	}
-	if m.HeadlessWorkerPath != "" {
+	if m.CaptureWorkerPath != "" {
+		expected := filepath.ToSlash(filepath.Join(filepath.Dir(m.SidecarPath), "capture-worker"))
+		if m.CaptureWorkerPath != expected {
+			return errors.New("capture worker must be adjacent to Sidecar at capture-worker")
+		}
+		required := []string{"node.exe", "node.pin.json", "LICENSE", "LICENSE-AkuSidecar", "workerassets/shared/quiet-worker.mjs", "workerassets/shared/worker-runtime.mjs"}
+		if m.HeadlessWorkerPath != "" {
+			if m.HeadlessWorkerPath != expected+"/headless/worker" {
+				return errors.New("legacy worker must be inside the capture worker bundle")
+			}
+			for _, name := range []string{"worker.mjs", "chrome.mjs", "windowed-identity.mjs", "source-concurrent-adapter.mjs"} {
+				required = append(required, "headless/worker/"+name)
+			}
+		}
+		for _, name := range required {
+			if _, ok := seen[strings.ToLower(expected+"/"+name)]; !ok {
+				return fmt.Errorf("capture worker requires declared payload %q", name)
+			}
+		}
+	} else if m.HeadlessWorkerPath != "" {
 		expected := filepath.ToSlash(filepath.Join(filepath.Dir(m.SidecarPath), "headless-worker"))
 		if m.HeadlessWorkerPath != expected {
 			return errors.New("headless worker must be adjacent to Sidecar at headless-worker")

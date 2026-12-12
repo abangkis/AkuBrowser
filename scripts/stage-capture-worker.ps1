@@ -16,16 +16,16 @@ $browserRoot = Split-Path -Parent $PSScriptRoot
 $workspaceRoot = Split-Path -Parent $browserRoot
 $sidecarRoot = Join-Path $workspaceRoot "AkuSidecar"
 if ([string]::IsNullOrWhiteSpace($SourceDirectory)) {
-    $SourceDirectory = Join-Path $sidecarRoot "internal\collection\headless\worker"
+    $SourceDirectory = Join-Path $sidecarRoot "internal\collection"
 }
 if ([string]::IsNullOrWhiteSpace($WorkerLicensePath)) {
     $WorkerLicensePath = Join-Path $sidecarRoot "LICENSE"
 }
 if ([string]::IsNullOrWhiteSpace($PinPath)) {
-    $PinPath = Join-Path $browserRoot "release\headless-worker\node.pin.json"
+    $PinPath = Join-Path $browserRoot "release\capture-worker\node.pin.json"
 }
 if ([string]::IsNullOrWhiteSpace($CacheRoot)) {
-    $CacheRoot = Join-Path $browserRoot "build\cache\headless-worker"
+    $CacheRoot = Join-Path $browserRoot "build\cache\capture-worker"
 }
 
 function Assert-True([bool] $Condition, [string] $Message) {
@@ -145,7 +145,7 @@ $SourceDirectory = Get-FullPath $SourceDirectory
 $WorkerLicensePath = Get-FullPath $WorkerLicensePath
 $PinPath = Get-FullPath $PinPath
 $CacheRoot = Assert-ContainedPath $CacheRoot @($browserBuildRoot, $sidecarBuildRoot) "Node.js cache"
-Assert-True (Test-Path -LiteralPath $SourceDirectory -PathType Container) "Headless worker source directory was not found: $SourceDirectory"
+Assert-True (Test-Path -LiteralPath $SourceDirectory -PathType Container) "Capture worker source directory was not found: $SourceDirectory"
 Assert-True (Test-Path -LiteralPath $WorkerLicensePath -PathType Leaf) "AkuSidecar source license was not found: $WorkerLicensePath"
 $pin = Read-NodePin $PinPath
 $archiveName = "node-v$($pin.nodeVersion)-win-x64.zip"
@@ -211,24 +211,37 @@ download(url).catch((error) => { console.error(error.message); process.exitCode 
 $ArchivePath = Get-FullPath $ArchivePath
 Assert-True (Test-Path -LiteralPath $ArchivePath -PathType Leaf) "Node.js archive was not found: $ArchivePath"
 $actualArchiveHash = Get-Sha256 $ArchivePath
-Assert-True ($actualArchiveHash -eq $expectedArchiveHash) "Node.js official distribution SHA-256 differs from release/headless-worker/node.pin.json. Expected $expectedArchiveHash, got $actualArchiveHash."
+Assert-True ($actualArchiveHash -eq $expectedArchiveHash) "Node.js official distribution SHA-256 differs from release/capture-worker/node.pin.json. Expected $expectedArchiveHash, got $actualArchiveHash."
 
-$sourceFiles = @(Get-ChildItem -LiteralPath $SourceDirectory -Recurse -File -Force | Where-Object {
-    $relativePath = [Uri]::UnescapeDataString(([Uri]((Get-FullPath $SourceDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar)).MakeRelativeUri([Uri]$_.FullName).ToString())
-    if ($QuietVerification -and ($relativePath -in @('worker.mjs', 'chrome.mjs', 'windowed-identity.mjs') -or $relativePath.StartsWith('native-pilot/'))) { return $false }
-    $relativePath -notmatch '(^|/)(test|node_modules|\.git)/' -and $_.Name -notmatch '\.test\.(mjs|cjs|js)$'
+# Preserve relative ESM imports. Quiet packaging never enumerates the legacy tree.
+$roots = @('workerassets/shared')
+if (-not $QuietVerification) { $roots += 'headless/worker' }
+$sourceFiles = @(foreach ($relativeRoot in $roots) {
+    $source = Join-Path $SourceDirectory $relativeRoot
+    Assert-True (Test-Path -LiteralPath $source -PathType Container) "Missing worker source: $source"
+    foreach ($directory in @($SourceDirectory, (Split-Path -Parent $source), $source)) {
+        $item = Get-Item -LiteralPath $directory -Force
+        Assert-True (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) "Worker source directory is a reparse point: $directory"
+    }
+    Assert-NoReparsePoints $source "Capture worker source"
+    Get-ChildItem -LiteralPath $source -Recurse -File -Force | Where-Object {
+        $relativePath = $_.FullName.Substring($source.Length + 1).Replace('\', '/')
+        $relativePath -notmatch '(^|/)(test|node_modules|\.git)/' -and $_.Name -notmatch '\.test\.(mjs|cjs|js)$'
+    }
 })
-Assert-True ($sourceFiles.Count -gt 0) "No headless worker runtime sources were found in $SourceDirectory"
-if ($QuietVerification) {
-    Assert-True (Test-Path -LiteralPath (Join-Path $SourceDirectory 'quiet-worker.mjs') -PathType Leaf) "Quiet verification requires quiet-worker.mjs."
+$entries = @('workerassets/shared/quiet-worker.mjs', 'workerassets/shared/worker-runtime.mjs')
+if (-not $QuietVerification) {
+    $entries += @('headless/worker/worker.mjs', 'headless/worker/chrome.mjs', 'headless/worker/windowed-identity.mjs', 'headless/worker/source-concurrent-adapter.mjs')
 }
-Assert-NoReparsePoints $SourceDirectory "Headless worker source"
+foreach ($entry in $entries) {
+    Assert-True (Test-Path -LiteralPath (Join-Path $SourceDirectory $entry) -PathType Leaf) "Missing worker entry: $entry"
+}
 $workerLicenseItem = Get-Item -LiteralPath $WorkerLicensePath -Force
 Assert-True (($workerLicenseItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) "AkuSidecar source license is a reparse point: $WorkerLicensePath"
 
 $stageParent = Split-Path -Parent $DestinationDirectory
 New-Item -ItemType Directory -Force -Path $stageParent | Out-Null
-$stageDirectory = Join-Path $stageParent (".headless-worker-stage-" + [Guid]::NewGuid().ToString("n"))
+$stageDirectory = Join-Path $stageParent (".capture-worker-stage-" + [Guid]::NewGuid().ToString("n"))
 New-Item -ItemType Directory -Force -Path $stageDirectory | Out-Null
 
 try {
