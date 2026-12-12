@@ -74,6 +74,9 @@ Assert-True ($manifest.bridgeIdentity.runtimeLifecycle -eq "managed" -and $manif
 Assert-True ($manifest.captureWorkerPath -eq "capture-worker") "Missing shared capture runtime."
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'headless-worker'))) "Obsolete worker directory shipped."
 $workerEntry = "workerassets/shared/quiet-worker.mjs"
+$ownsChrome = Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/workerassets/owned/chrome.mjs') -PathType Leaf
+Assert-True ($ownsChrome -eq (-not $QuietVerification)) "Unexpected Chrome owner layout."
+Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/workerassets/native-pilot'))) "Daily sources leaked into the installed package."
 if ($QuietVerification) {
     Assert-True ($null -eq $manifest.headlessWorkerPath) "Quiet verification tuple advertises a Headless runtime."
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/headless'))) "Legacy worker shipped in Quiet verification tuple."

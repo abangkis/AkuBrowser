@@ -8,6 +8,9 @@ $collection = Join-Path $testRoot "source"
 $sourceRoot = Join-Path $collection 'headless/worker'
 $shared = Join-Path $collection 'workerassets/shared'
 New-Item -ItemType Directory -Path $shared -Force | Out-Null
+$owned = Join-Path $collection 'workerassets/owned'
+New-Item -ItemType Directory -Path $owned -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $owned 'chrome.mjs'), 'export default 1;')
 $sharedFiles = @('quiet-worker.mjs','worker-runtime.mjs')
 foreach ($file in $sharedFiles) { [IO.File]::WriteAllText((Join-Path $shared $file), 'export default 1;') }
 $archiveRoot = Join-Path $testRoot "archive"
@@ -113,9 +116,9 @@ try {
     $stagedFiles = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Force | ForEach-Object {
         $_.FullName.Substring($destination.Length + 1).Replace('\', '/')
     })
-    $expectedFiles = @($expectedSources | ForEach-Object { "headless/worker/$_" }) + @($sharedFiles | ForEach-Object { "workerassets/shared/$_" }) + @("node.exe", "LICENSE", "LICENSE-AkuSidecar", "node.pin.json")
+    $expectedFiles = @($expectedSources | ForEach-Object { "headless/worker/$_" }) + @($sharedFiles | ForEach-Object { "workerassets/shared/$_" }) + @("workerassets/owned/chrome.mjs", "node.exe", "LICENSE", "LICENSE-AkuSidecar", "node.pin.json")
     Assert-True (@(Compare-Object $expectedFiles $stagedFiles).Count -eq 0) "Staged runtime inventory differs from the expected production payload."
-    Assert-True ([int]$result.workerSourceFiles -eq ($expectedSources.Count + $sharedFiles.Count)) "Staging source count includes excluded files or omits production sources."
+    Assert-True ([int]$result.workerSourceFiles -eq ($expectedSources.Count + $sharedFiles.Count + 1)) "Staging source count includes excluded files or omits production sources."
 
     $badPinPath = Join-Path $testRoot "bad-node.pin.json"
     $pin.distributionSha256 = "0" * 64
