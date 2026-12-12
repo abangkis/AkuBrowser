@@ -5,9 +5,15 @@
 > SHA-256 checksum. Chrome Web Store publication is frozen;
 > macOS and Linux are deferred.
 
-## v0.9.0 RC9 source candidate
+## Current source builds
 
-The installer bundles AkuBrowserLauncher, AkuSidecar, the internal
+Current Windows builds bundle the Quiet worker and pinned Node.js runtime
+under `capture-worker`. They no longer include the legacy Headless collector.
+See the [build instructions](../../README.md) for source verification.
+
+## Published v0.9.0 RC9 package
+
+The published RC9 installer bundles AkuBrowserLauncher, AkuSidecar, the internal
 `production-app` AkuBridge payload, pinned Chromium, the headless collection
 worker and its pinned Node.js runtime, c2patool, configuration, and checksums
 in one tuple. Node.js and its complete upstream license file are stored beside

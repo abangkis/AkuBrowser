@@ -147,9 +147,10 @@ checksum. Automated checks validate the tuple, hashes, launcher, and PE
 structure; the broader clean-machine matrix remains documented in the [stable
 release checklist](docs/stable-release-checklist.md).
 
-Development, portable preview and installed-app builds exclude the legacy
-Headless collector by default. They retain the pinned Node runtime for Quiet
-and screenshots. Use matching AkuSidecar and AkuBrowser sources.
+Development, portable preview and installed-app builds use Browser collection.
+They include the Quiet worker and pinned Node runtime under `capture-worker`
+for Quiet capture and screenshots. The legacy Headless collector has been
+removed. Use matching AkuSidecar and AkuBrowser sources.
 
 For local verification, `-SourceCandidate` selects the source identity in
 `contracts/source-candidate-identity.json`. It keeps the published release
