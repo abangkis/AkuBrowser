@@ -4,7 +4,7 @@
   "components": {
     "akuBridge": {
       "version": "0.9.26",
-      "chromeVersion": "0.9.26.0",
+      "chromeVersion": "0.9.26.1",
       "runtimeRevision": "source-adapters-v153",
       "focusPolicyRevision": "quiet-containment-only-v2",
       "contractVersion": "aku-browser.bridge.v2"
