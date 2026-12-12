@@ -116,10 +116,10 @@ Assert-True ($releaseManifest.components.c2paTool.licenseSha256.mit -eq "89375a5
 Assert-True ($releaseManifest.components.c2paTool.licenseSha256.apache2 -eq "86bdd5dafab77451044b6fd6d2efab23e3410ce658eb097f04c04f4f54aed62f") "Pinned c2patool Apache license SHA-256 is unexpected."
 Assert-True ($domain -match 'BridgeContractVersion\s*=\s*"aku-browser\.bridge\.v2"') "Bridge contract boundary is unexpected."
 Assert-True ($domain -match 'DefaultAIDetectionPresentation\s*=\s*"drawer"') "AI Detector must default to Drawer."
-Assert-True ($domain -match 'DefaultReasoningAcquisition\s*=\s*"luna_high"') "Acquisition profile default drifted."
-Assert-True ($domain -match 'DefaultReasoningEvaluation\s*=\s*"luna_high"') "Evaluation profile default drifted."
-Assert-True ($domain -match 'DefaultReasoningSemantic\s*=\s*"luna_high"') "Semantic profile default drifted."
-Assert-True ($domain -match 'DefaultReasoningAIDeep\s*=\s*"luna_high"') "AI Deep profile default drifted."
+Assert-True ($domain -match 'DefaultReasoningAcquisition\s*=\s*"gpt6_luna_high"') "Acquisition profile default drifted."
+Assert-True ($domain -match 'DefaultReasoningEvaluation\s*=\s*"gpt6_luna_high"') "Evaluation profile default drifted."
+Assert-True ($domain -match 'DefaultReasoningSemantic\s*=\s*"gpt6_luna_high"') "Semantic profile default drifted."
+Assert-True ($domain -match 'DefaultReasoningAIDeep\s*=\s*"gpt6_luna_high"') "AI Deep profile default drifted."
 
 $schemas = @(
     "acquisition-plan.schema.json",
