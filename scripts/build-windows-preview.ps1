@@ -149,7 +149,7 @@ if ($dirtyRepositories.Count -gt 0 -and -not $AllowDirty) {
 if (-not $SkipValidation -and $SourceCandidate) {
     & node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Bridge identity registry validation failed." }
-    & (Join-Path $PSScriptRoot "test-headless-worker-packaging.ps1") | Out-Null
+    & (Join-Path $PSScriptRoot "test-capture-worker-packaging.ps1") | Out-Null
 } elseif (-not $SkipValidation) {
     & (Join-Path $PSScriptRoot "check.ps1") -DistributionOnly
     if ($LASTEXITCODE -ne 0) { throw "Distribution component validation failed." }
@@ -187,7 +187,7 @@ try {
     $env:GOTMPDIR = $sourceBuildEnvironment.TempDirectory
     Push-Location $sidecarRoot
     try {
-        & go build -tags without_legacy_headless -trimpath -ldflags "-s -w" -o $sidecarOutput .\cmd\akusidecar
+        & go build -trimpath -ldflags "-s -w" -o $sidecarOutput .\cmd\akusidecar
         if ($LASTEXITCODE -ne 0) { throw "AkuSidecar release build failed." }
     }
     finally { Pop-Location }

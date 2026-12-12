@@ -48,8 +48,8 @@ $captureNodePin = Read-Json (Join-Path $browserRoot "release\capture-worker\node
 Assert-True ([int]$captureNodePin.protocol -eq 1 -and [string]$captureNodePin.platform -eq "win-x64") "Capture worker Node.js release pin protocol or platform is invalid."
 Assert-True ([string]$captureNodePin.officialDistributionUrl -eq "https://nodejs.org/dist/v$($captureNodePin.nodeVersion)/node-v$($captureNodePin.nodeVersion)-win-x64.zip") "Capture worker Node.js pin does not identify the official Windows x64 distribution."
 Assert-True ([string]$captureNodePin.distributionSha256 -match '^[0-9a-f]{64}$') "Capture worker Node.js distribution pin is not a SHA-256 digest."
-$headlessPackagingTest = & (Join-Path $browserRoot "scripts\test-headless-worker-packaging.ps1")
-Assert-True ((($headlessPackagingTest | Out-String) | ConvertFrom-Json).status -eq "ok") "Capture worker packaging helper fixture test failed."
+$capturePackagingTest = & (Join-Path $browserRoot "scripts\test-capture-worker-packaging.ps1")
+Assert-True ((($capturePackagingTest | Out-String) | ConvertFrom-Json).status -eq "ok") "Capture worker packaging helper fixture test failed."
 
 Assert-True ($releaseManifest.version -eq "0.9.0") "AkuBrowser release line is unexpected; advance it only after closing the v0.9.0 RC series."
 Assert-True ($releaseManifest.channel -eq "stable") "AkuBrowser release manifest must declare the stable channel for the stable candidate."

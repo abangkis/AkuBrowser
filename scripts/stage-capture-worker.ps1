@@ -6,8 +6,7 @@ param(
     [string] $WorkerLicensePath = "",
     [string] $PinPath = "",
     [string] $ArchivePath = "",
-    [string] $CacheRoot = "",
-    [switch] $IncludeLegacyHeadless
+    [string] $CacheRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -213,26 +212,21 @@ Assert-True (Test-Path -LiteralPath $ArchivePath -PathType Leaf) "Node.js archiv
 $actualArchiveHash = Get-Sha256 $ArchivePath
 Assert-True ($actualArchiveHash -eq $expectedArchiveHash) "Node.js official distribution SHA-256 differs from release/capture-worker/node.pin.json. Expected $expectedArchiveHash, got $actualArchiveHash."
 
-# Preserve relative ESM imports. Quiet packaging never enumerates the legacy tree.
-$roots = @('workerassets/shared')
-if ($IncludeLegacyHeadless) { $roots += @('workerassets/owned', 'headless/worker') }
-$sourceFiles = @(foreach ($relativeRoot in $roots) {
-    $source = Join-Path $SourceDirectory $relativeRoot
-    Assert-True (Test-Path -LiteralPath $source -PathType Container) "Missing worker source: $source"
-    foreach ($directory in @($SourceDirectory, (Split-Path -Parent $source), $source)) {
-        $item = Get-Item -LiteralPath $directory -Force
-        Assert-True (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) "Worker source directory is a reparse point: $directory"
-    }
-    Assert-NoReparsePoints $source "Capture worker source"
+# Preserve relative ESM imports within the shared runtime.
+$source = Join-Path $SourceDirectory 'workerassets/shared'
+Assert-True (Test-Path -LiteralPath $source -PathType Container) "Missing worker source: $source"
+foreach ($directory in @($SourceDirectory, (Split-Path -Parent $source), $source)) {
+    $item = Get-Item -LiteralPath $directory -Force
+    Assert-True (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) "Worker source directory is a reparse point: $directory"
+}
+Assert-NoReparsePoints $source "Capture worker source"
+$sourceFiles = @(
     Get-ChildItem -LiteralPath $source -Recurse -File -Force | Where-Object {
         $relativePath = $_.FullName.Substring($source.Length + 1).Replace('\', '/')
         $relativePath -notmatch '(^|/)(test|node_modules|\.git)/' -and $_.Name -notmatch '\.test\.(mjs|cjs|js)$'
     }
-})
+)
 $entries = @('workerassets/shared/quiet-worker.mjs', 'workerassets/shared/worker-runtime.mjs')
-if ($IncludeLegacyHeadless) {
-    $entries += @('workerassets/owned/chrome.mjs', 'headless/worker/worker.mjs', 'headless/worker/chrome.mjs', 'headless/worker/windowed-identity.mjs', 'headless/worker/source-concurrent-adapter.mjs')
-}
 foreach ($entry in $entries) {
     Assert-True (Test-Path -LiteralPath (Join-Path $SourceDirectory $entry) -PathType Leaf) "Missing worker entry: $entry"
 }

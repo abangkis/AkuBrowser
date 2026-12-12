@@ -247,7 +247,7 @@ try {
         $env:GOTMPDIR = $sourceBuildEnvironment.TempDirectory
         Push-Location $sidecarRoot
         try {
-            & go build -tags without_legacy_headless -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
+            & go build -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
             if ($LASTEXITCODE -ne 0) { throw "AkuSidecar release build failed." }
             & go build -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "aku-reader-broker.exe") .\cmd\aku-reader-broker
             if ($LASTEXITCODE -ne 0) { throw "Windows reader activation broker release build failed." }
