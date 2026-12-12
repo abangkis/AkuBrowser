@@ -34,6 +34,8 @@ release, runtime activation or trial is performed here.
 
 ## Next v0.9.0 RC candidate gates
 
+The local candidate is [v0.9.0-rc.12](releases/v0.9.0-rc.12.md). GitHub listed RC11 as the most recent prerelease on 13 December 2026. Recheck tags before publication. Installation and user acceptance are deferred.
+
 - [ ] Freeze clean AkuBrowser, AkuBridge, and AkuSidecar commits and reconcile
       Bridge identity, Sidecar schema, source tuple, and release manifest. Record the independently versioned Bridge and Chrome build from the reviewed candidate.
 - [ ] Name the next RC tag and confirm it does not exist locally or remotely.
