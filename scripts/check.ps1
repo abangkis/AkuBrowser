@@ -147,8 +147,21 @@ try {
         if ([string]::IsNullOrWhiteSpace($directory)) { '.' }
         else { './' + $directory.Replace('\', '/') }
     } | Sort-Object -Unique)
-    & go test -p 1 @sourcePackages
+    # These directories contain only tagged fixtures. Keep their build tags
+    # scoped to this test command so production packages retain default tags.
+    $fixtureOnly = @(
+        './cmd/auth-session-fixture-ui',
+        './cmd/auth-session-process-fixture',
+        './internal/sessionverifier/x'
+    )
+    $regularPackages = @($sourcePackages | Where-Object { $_ -notin $fixtureOnly })
+    if ($regularPackages.Count -eq 0 -or ($regularPackages.Count + $fixtureOnly.Count) -ne $sourcePackages.Count) {
+        throw "Review the tracked Sidecar fixture package list."
+    }
+    & go test -p 1 @regularPackages
     if ($LASTEXITCODE -ne 0) { throw "AkuSidecar tests failed." }
+    & go test -p 1 -tags 'auth_session_dev,auth_session_fixture' @fixtureOnly
+    if ($LASTEXITCODE -ne 0) { throw "AkuSidecar fixture tests failed." }
     & node --test --test-isolation=none `
         (Join-Path $sidecarRoot "test\capture-surface-release-barrier.test.mjs") `
         (Join-Path $sidecarRoot "test\bridge-recovery-state.test.mjs") `
