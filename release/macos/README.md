@@ -1,12 +1,8 @@
 # AkuBrowser macOS portable bundle
 
-This self-contained offline bundle contains AkuBridge and the native Go
-`AkuSidecar` runtime. Its unpacked AkuBridge uses a dedicated, stable
-offline-production identity and does not require Chrome Web Store installation.
-It does not include `AkuSupervisor`.
-
-Do not run the offline and Chrome Web Store editions together. Their extension
-identities and trusted runtime configurations are intentionally different.
+This offline preview contains AkuBridge and the native Go Sidecar. Its unpacked
+extension uses a dedicated, stable offline identity. Keep it separate from other
+profiles. macOS distribution is deferred.
 
 ## Prerequisites
 
@@ -30,9 +26,7 @@ identities and trusted runtime configurations are intentionally different.
    You can also double-click `Start-AkuBrowser.command` in Finder. Keep the
    terminal open while using AkuBrowser; Ctrl+C stops the Sidecar cleanly.
 
-Load the bundled offline extension before starting the portable runtime. For
-Chrome Web Store production, use the Store extension and installed companion
-runtime. For workspace development, use the named `development` identity.
+Load the bundled offline extension before starting this portable runtime.
 
 User data is stored under `~/Library/Application Support/AkuBrowser/data` and
 survives replacement of the extracted bundle.

@@ -17,7 +17,7 @@ GitHub's prerelease flag describes the publication state. Record both in notes.
    published tag. The repository already has a `v0.9.0` release/tag, so an RC8
    cannot later be promoted by retargeting that tag. Resolve the final-release
    identity explicitly before any final publication.
-3. Reconcile product, Sidecar, native host, Windows installer/asset names,
+3. Reconcile product, Sidecar, launcher, Windows installer/asset names,
    generated runtime paths, and current docs to the product version. AkuBridge
    has its own package/Chrome versions; keep its Chrome manifest version
    monotonic for extension upgrades. Record the component version, runtime

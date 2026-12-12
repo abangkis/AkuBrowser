@@ -1,5 +1,9 @@
 # Chrome Store distribution contract
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Status: implemented distribution authority, 31 July 2026. Publication frozen
 27 August 2026.
 

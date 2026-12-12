@@ -1,5 +1,7 @@
 # Chrome Web Store submission checklist
 
+> Historical checklist only. The submission process is retired.
+
 ## Package
 
 - [ ] Manifest name and listing name are `AkuBrowser`.

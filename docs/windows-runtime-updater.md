@@ -1,5 +1,9 @@
 # Signed AkuSidecar updater for Windows
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Status: Stage 7 implementation, 29 July 2026.
 
 > **Historical Sidecar-only updater contract — superseded for target

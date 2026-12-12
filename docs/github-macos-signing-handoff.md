@@ -1,5 +1,9 @@
 # GitHub macOS signing handoff
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 This is the source of truth for transferring a stable macOS candidate between
 the Mac builder and the primary Windows signing authority. GitHub Releases is
 the transport; the existing Windows-owned draft is the only staging location.

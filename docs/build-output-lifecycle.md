@@ -15,7 +15,7 @@ The central policy is `config/build-retention.json`:
 
 Count/age rules remove eligible older outputs. The latest successful output per family, pinned release kits, builds in progress, active process references, and trees containing source/state are protected. Protected and unregistered content still counts toward the size ceiling. If that content prevents admission, the next build stops before copying another runtime; retention never overrides these protections to make space.
 
-Windows installed-app, preview, runtime installer, installed-app installer, Store/pre-Store packagers, stable gate, Node cache, and Node cache tests use the shared producer adapter. A stable gate owns its final/staging trees and gives its nested builders the same reservation. The stable gate and signed update packages pin their completed outputs. Register additional producers with `scripts/output-lifecycle.ps1` or the platform-neutral Node CLI before writing new runtime copies. macOS packaging remains a deferred product lane; its shell producers have not been exercised or automatically integrated on this Windows host.
+Windows installed-app, preview, installer, stable gate, Node cache and Node cache tests use the shared producer adapter. The stable gate owns its final and staging directories and shares its reservation with nested builders. Register additional producers with `scripts/output-lifecycle.ps1` or the platform-neutral Node CLI before writing runtime copies. macOS packaging remains deferred.
 
 Only registered generated output can be deleted. The registry lives outside disposable output at `acceptance-state/.output-lifecycle/`. Unknown old output is preserved and explicitly listed. Locks and failures are skipped; cleanup never terminates processes.
 

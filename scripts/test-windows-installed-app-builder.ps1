@@ -189,6 +189,9 @@ $config = Read-Json (Join-Path $versionRoot "config\sidecar.json")
 Assert-True (@($config.bridge.trustedExtensionOrigins).Count -eq 1 -and [string]$config.bridge.trustedExtensionOrigins[0] -eq [string]$manifest.bridgeIdentity.origin) "Sidecar config does not trust exactly the manifest Bridge origin."
 Assert-True ($config.deployment.mode -eq "production-installed-app" -and $config.deployment.runtimeInstallKind -eq "installed" -and $config.deployment.bridgeIdentityProfile -eq "production-app") "Sidecar config does not record installed-app production metadata."
 
+$boundary = & node (Join-Path $browserRoot "scripts\check-distribution-boundary.mjs") --payload $versionRoot
+Assert-True ($LASTEXITCODE -eq 0) "Installed payload depends on a retired distribution component."
+
 $probeText = & (Join-Path $versionRoot "AkuSidecar.exe") `
     --config (Join-Path $versionRoot "config\sidecar.json") `
     --bridge-extension-origin ([string]$manifest.bridgeIdentity.origin) `

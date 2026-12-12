@@ -23,6 +23,10 @@ function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
 }
 
+& node (Join-Path $PSScriptRoot "check-distribution-boundary.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Distribution boundary check failed." }
+& node --test (Join-Path $PSScriptRoot "check-distribution-boundary.test.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Distribution boundary regression tests failed." }
 & node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") $workspaceRoot
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract check failed." }
 & node --test --test-isolation=none (Join-Path $PSScriptRoot "check-runtime-identity.test.mjs") (Join-Path $PSScriptRoot "bridge-identity.test.mjs")

@@ -1,14 +1,11 @@
 # AkuBrowser Privacy Policy
 
-Last updated: 28 August 2026
+Last updated: 13 December 2026
 
 AkuBrowser's single purpose is to let a user build and personalize a private AI
 feed from the X, LinkedIn, Facebook, and Instagram sources that the user
-explicitly enables. The v0.9.0 Windows release is an isolated
-installed app distributed as one installer `.exe`; its internal Manifest V3
-extension component is called AkuBridge. Chrome Web Store publication is frozen
-and remains only as historical compatibility for existing users. macOS and Linux
-are deferred.
+explicitly enables. The Windows app bundles AkuBridge, its internal capture
+extension, and a separate reader extension in an isolated browser profile.
 
 ## Data AkuBrowser handles
 
@@ -103,24 +100,24 @@ for support, or access is required by law or for a security investigation.
 ## Security
 
 The installed app contains the reviewed AkuBridge payload and does not load
-remote JavaScript. Source access is domain-specific and optional. Native runtime
-messages, if retained for transitional compatibility, are accepted only through
-the registered AkuBrowser host and contain bounded lifecycle data, not captured
-social content or credentials. The local web API binds to loopback and requires
-an instance-scoped Bridge token for privileged operations.
+remote JavaScript. Source access is domain-specific and optional. AkuBridge
+communicates through the local loopback API, which requires an instance-scoped
+Bridge token for privileged operations. The separate reader extension uses its
+dedicated native helper for reader activation. It cannot install software.
 
-## Historical Chrome Web Store Limited Use
-
-For the frozen Chrome Web Store listing and existing users, the use of
-information received from Google APIs adheres to the Chrome Web Store User Data
-Policy, including the Limited Use requirements. This section is retained for
-historical compatibility; the v0.9.0 Windows installer is not published through
-the Store.
+## Limits on use of data
 
 AkuBrowser limits use of user data to providing or improving its disclosed
 single purpose, does not use or transfer it for personalized advertising, and
 does not permit human access except where the user gives explicit consent for
 support, where necessary for security, or where required by law.
+
+### Historical distribution commitment
+
+For users of the former Chrome Web Store distribution, the commitment to the
+Chrome Web Store User Data Policy, including Limited Use requirements for
+information received from Google APIs, remains in effect. This policy applies
+independently of archived submission materials.
 
 ## Contact and changes
 

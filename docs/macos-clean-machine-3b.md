@@ -1,5 +1,9 @@
 # macOS clean-machine Step 3B
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Use this runbook for the manual macOS acceptance of every stable AkuBrowser
 candidate on both Intel and Apple silicon. This validates the frozen unpacked
 `acceptance` Bridge identity and its matching local runtime before Store publication; it

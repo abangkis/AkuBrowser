@@ -1,5 +1,9 @@
 # AkuBrowser legacy Bridge setup retirement plan
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 > Historical v0.9.0 decision record. For the later recorded RC9 tuple and current
 > candidate gates use [the release guide](preview-release.md) and
 > [the current checklist](stable-release-checklist.md). Historical schema/version

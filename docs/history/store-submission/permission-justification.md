@@ -1,5 +1,7 @@
 # Chrome Web Store permission justification
 
+> Historical submission only. The current extension permissions are defined in the packaged manifest.
+
 ## Required API permissions
 
 | Permission | Current feature that requires it | Narrower boundary |

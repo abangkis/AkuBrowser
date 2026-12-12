@@ -1,53 +1,14 @@
-# AkuBrowser Windows distribution — v0.9.0-rc.9
+# AkuBrowser Windows portable preview
 
-> **Release target:** v0.9.0-rc.9 is a published Windows x64 prerelease delivered
-> through one intentionally unsigned installed-app installer `.exe` plus its
-> SHA-256 checksum. Chrome Web Store publication is frozen;
-> macOS and Linux are deferred.
+This guide accompanies the offline preview ZIP only. For the Windows installer,
+see the [Windows guide](https://github.com/abangkis/AkuBrowser/blob/main/docs/windows-installation.md).
 
-## Current source builds
-
-Current Windows builds bundle the Quiet worker and pinned Node.js runtime
-under `capture-worker`. They no longer include the legacy Headless collector.
-See the [build instructions](../../README.md) for source verification.
-
-## Published v0.9.0 RC9 package
-
-The published RC9 installer bundles AkuBrowserLauncher, AkuSidecar, the internal
-`production-app` AkuBridge payload, pinned Chromium, the headless collection
-worker and its pinned Node.js runtime, c2patool, configuration, and checksums
-in one tuple. Node.js and its complete upstream license file are stored beside
-the worker sources under `headless-worker`. It does not require system Chrome, Developer Mode,
-manual extension loading, or a separate runtime installer. Codex App/App Server
-is an external prerequisite. The optional Gemini provider uses a user-supplied
-key through the Sidecar credential flow. The candidate covers X, LinkedIn,
-Facebook, and opt-in Instagram adapters, provider hot-swap at an idle boundary,
-and the Sidecar schema declared in the frozen release manifest.
-
-Use only the installer and checksum supplied by the v0.9.0 RC9 release evidence.
-The installer is intentionally unsigned and may trigger SmartScreen or
-antivirus warnings; verify the checksum before running it. Code signing remains
-future hardening; clean-machine acceptance for this candidate is pending.
-
-Follow [Windows clean-machine Step 3B](../../docs/windows-clean-machine-3b.md)
-for the pending install, launch, source, provider, migration, repair,
-update/rollback, uninstall, and full-reset acceptance.
-
-## Historical portable recovery bundle
-
-The content below describes the pre-v0.9.0 self-contained offline ZIP. It is
-retained for recovery and reproducibility, not as an active v0.9.0 distribution
-path.
 
 This self-contained offline bundle contains AkuBridge, the Go AkuSidecar
 runtime, and the pinned `c2patool.exe` runtime used for local, image-only
 Content Credentials verification. Its unpacked AkuBridge has a dedicated,
-stable offline-production identity. It does not depend on Chrome Web Store
-installation, install a Windows service, or include AkuSupervisor.
-
-Do not run the historical offline and Chrome Web Store editions together. Their
-extension identities and trusted runtime configurations are intentionally
-different.
+stable offline-production identity. Keep it separate from installed and
+development profiles. The preview includes no Windows service or AkuSupervisor.
 
 ## What it demonstrates
 
@@ -84,10 +45,7 @@ development tooling and is intentionally excluded from this bundle.
 6. Keep its terminal open while using AkuBrowser.
 7. Press Ctrl+C in that terminal to stop AkuBrowser.
 
-Load the bundled offline extension before starting the portable runtime. For
-Chrome Web Store production, use the Store extension and installed companion
-runtime instead. For workspace development, use the named `development`
-identity rather than this production bundle.
+Use the offline identity and bundled extension only with this preview.
 
 `Start-AkuBrowser.ps1` is the primary launcher and exposes the diagnostic and
 configuration options documented below. `Start-AkuBrowser.cmd` delegates to the

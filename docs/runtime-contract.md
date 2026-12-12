@@ -1,16 +1,9 @@
 # AkuBrowser runtime contract
 
-Status: canonical implementation boundary for the v0.9.0 Windows x64 stable
-release, updated 28 August 2026. The installer is intentionally unsigned;
-independent clean-machine certification remains future hardening.
-
-> **Distribution note:** v0.9.0 is a Windows-only stable release distributed
-> as one installed-app installer `.exe`. The installer bundles AkuBrowserLauncher,
-> AkuSidecar, the internal AkuBridge payload, pinned Chromium, and local support
-> assets. Chrome Web Store publication is frozen; macOS and Linux are deferred.
-> Code signing and independent clean-machine acceptance remain future hardening. The detailed bundle and
-> lifecycle boundary is in the [installed-app distribution
-> contract](installed-app-distribution-contract.md).
+The [Windows installer](windows-installation.md) supplies a verified set of
+components. The [distribution contract](installed-app-distribution-contract.md)
+defines ownership and acceptance. Check the release record for signing state
+and independent clean-machine evidence.
 
 ## Components
 
@@ -22,11 +15,10 @@ independent clean-machine certification remains future hardening.
 - AkuSupervisor is the visible Rust lifecycle owner. It starts and stops the Sidecar executable; AkuSidecar has no watcher or hidden replacement process.
 - AkuBrowser owns this product contract, the active schemas, and the cross-repository PowerShell check. It has no package runtime.
 
-The v0.9.0 Windows deployment consists of AkuBrowserLauncher, pinned Chromium,
-AkuBridge, and AkuSidecar in one installer-owned tuple. The Native Messaging
-host is a transitional internal helper, if retained, for safe binary handoff;
-AkuSupervisor is development tooling and is not part of installation or
-automatic update.
+The installed launcher starts Sidecar with the verified Chromium and AkuBridge
+paths. Sidecar owns onboarding, provider checks and the loopback API.
+The separate reader extension uses a dedicated native helper for activation.
+Development uses AkuSupervisor to manage Sidecar.
 
 ## Runtime flow
 
@@ -141,15 +133,11 @@ Cross-session fallback-to-native identity promotion is source-generic and occurs
 
 SQLite schema version 22 is the active Go database boundary. Startup accepts additive migrations from schemas 7 through 21. Registered sources are seeded into `source_definitions`, and every source-bearing table references that registry instead of carrying fixed source enums. There is no Node importer; an unsupported schema mismatch fails before AkuSidecar creates or alters application tables. Detector output stays in `ai_assessments`, while canonical personal AI evidence lives in the separate append-only `ai_feedback_events` ledger; Undo appends a `clear` event. Personal AI Policy can affect only badge/drawer routing and Deep-review priority, never selection or the preference model. Sessions, feedback, and selection corrections are durable; the Bridge heartbeat is process-epoch scoped and must be refreshed after Sidecar replacement. Every API response carries the current instance epoch. Once a loaded page observes a different epoch, it performs one full-page reload so its embedded JavaScript and CSS match the replacement Sidecar binary rather than merely refreshing JSON state. When a page still holds the prior instance's Bridge token without an epoch transition, one `invalid_bridge_token` response triggers a single automatic bootstrap reload. A repeated mismatch inside the bounded recovery window fails visibly with guidance to check for another Sidecar instance or security software repeatedly restarting the runtime; invalid credentials are never retried indefinitely. Preference feedback remains append-only, while fitting and Update Inbox resolve the latest More/Less or selection-correction event for each canonical source/evidence identity. `Should have selected` is initially the strongest positive taste evidence, but a later More or Less event supersedes it for learning. Reset learning clears Personal AI Policy alongside preference evidence while keeping historical Timeline choices visible.
 
-The data directory also carries a bounded `.runtime-version` marker naming the
-last AkuSidecar application version that opened it successfully. Sidecar and
-the Native Messaging Host reject a marker newer than the active runtime before
-opening SQLite or launching the process. The typed
-`data_version_incompatible` / `reset_data` outcome is user-visible as **Newer
-data detected**. A downgrade-capable installer must archive the complete newer
-data directory before activating the older runtime, create a fresh directory,
-and retain a receipt. Ordinary uninstall preserves data; only the explicit
-platform **Full reset** choice removes data and downgrade archives.
+The installed launcher asks the bundled Sidecar to inspect the existing
+database before startup. Keeping incompatible data exits without starting
+the app. Migration or a fresh database requires confirmation, the observed
+fingerprint and a backup receipt. An unrecognized or newer database must
+not be migrated blindly. Uninstall preserves the separate data directory.
 
 An unchanged native replay inside cooldown cannot consume reasoning or unique Timeline capacity. A changed or cooldown-expired native item may be evaluated again, after which the Event Engine determines whether it is a material update, context, contradiction, or duplicate report. Source-scoped `eventKey` and `knowledgeDelta` remain the first evaluated continuity boundary; the global semantic event index then groups cross-author and cross-source reports. Only `duplicate_report` at or above the configured `0.85–0.95` automatic merge gate is capacity-free; the default gate is `0.92`. User corrections persist as `must_merge` or `must_not_merge` constraints and are undoable; active corrections retain both event sides until undo is no longer pending. Long-form LinkedIn snapshots that later reveal a stable native identity are reconciled before reasoning. Global composition is committed before a session becomes terminal; interrupted active sessions resume through the active-session recovery path, while completed history is never replayed at startup.
 
@@ -224,7 +212,9 @@ Onboarding uses a monotonic SQLite authority, not page state. `onboarding_status
 
 ### Historical 0.7.9 preview boundary
 
-The `0.7.9` package assumed Codex App with App Server was installed and locally signed in, while Chrome was already signed in to every enabled source. It bundled AkuBridge as an unpacked payload for manual Developer-mode installation. That paragraph is retained as historical evidence; the v0.9.0 release uses the bundled pinned Chromium app shell described above. A cross-platform AkuSidecar probe resolves an explicit override, `AKU_CODEX_PATH`, `PATH`, managed Codex App runtimes, and common CLI locations in that order; a candidate is accepted only when its App Server capability probe succeeds. Setup exposes this probe through the registered Native Messaging Host without returning the executable path or credentials to the extension. A successful capability check is followed by explicit user confirmation that local sign-in is complete; automated sign-in and automated browser-extension distribution remain outside this preview.
+The 0.7.9 preview used a manually loaded extension and a separate browser.
+Current provider readiness is checked by Sidecar. A successful Codex App
+Server capability probe is separate from confirmation of local sign-in.
 
 ## Local model-usage ledger
 
@@ -277,8 +267,7 @@ The check verifies AkuBrowser, AkuSidecar, and AkuBridge schema/version boundari
 Before those test suites, `scripts/check-runtime-identity.mjs` treats the
 AkuBrowser release manifest as the integration authority and compares its
 version, runtime revision, build ID, and Bridge contract with the public
-declarations in AkuBridge and AkuSidecar. Windows and macOS preview/installer
-builders run the same check even when their optional test suites are skipped,
+declarations in AkuBridge and AkuSidecar. Release builders run the check
 so identity drift fails before artifact mutation, signing, or runtime
 replacement. This is a source-workspace and release-time dependency only.
 Standalone AkuBridge and AkuSidecar builds, tests, and running processes do not
@@ -295,12 +284,12 @@ whose `aku.source-candidate-identity.v1` schema permits only the declared
 authority and component identity fields. Missing/malformed manifests, unknown
 fields/options, inconsistent component revisions and mismatched source values
 fail closed without falling back to the release manifest or inferring an identity
-from the running application. The candidate pins Bridge 0.9.4 / Chrome 0.9.4.0,
-Sidecar 0.9.0 and source-adapters-v122. It retains the v2 contract and focus policy.
+from the running application. Read versions directly from the source candidate
+manifest. The contract and focus policy are checked as part of that identity.
 
 Source declarations and current source READMEs must match the candidate exactly.
-The retained release contract and v1/v2 examples are still checked against
-`release/release-manifest.json`, currently v116, without rewriting those files.
+The release contract and Sidecar revision are checked against the separate
+`release/release-manifest.json` without rewriting either authority.
 Output identifies both authorities, `scope: source-candidate-only`,
 `releaseQualified: false` and `runtimeDependency: false`. This does not qualify
 an installer, update, activation or published release.
@@ -311,8 +300,4 @@ local-release reconciliation continue using that default mode; candidate
 success cannot make a source/release mismatch pass their gates. No automatic
 mode selection, arbitrary manifest override or mismatch bypass is supported.
 
-Native Messaging protocol v1 remains a bounded migration lane. Bridge may
-fall back once so the current runtime remains usable, but it records that the
-internal update host needs a one-time installer refresh. Candidate probe v1
-retains its exact legacy shape; host v2 explicitly requests probe schema 2 to
-verify the database compatibility boundary before activation.
+The installed-app verifier probes the staged Sidecar for its database schema and Bridge contract before packaging.

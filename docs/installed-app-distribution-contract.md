@@ -2,7 +2,7 @@
 
 > Current source-candidate note: this contract records the earlier v0.9.0 Windows
 > release. Later candidates advanced the Sidecar schema;
-> use [the current release guide](preview-release.md) and
+> use [the Windows guide](windows-installation.md) and
 > [stable release checklist](stable-release-checklist.md) for current candidate
 > gates. Do not attribute source-candidate metadata to a published installer
 > until the generated tuple and artifact have been verified.
@@ -28,10 +28,8 @@ adapters (X, LinkedIn, Facebook, and opt-in Instagram) and AkuSidecar schema
 independent clean-machine certification, and whole-tuple rollback remain
 explicit post-release hardening.
 
-Chrome Web Store publication is frozen as of 27 August 2026: no further Store
-builds are submitted, and production releases ship through this contract's
-single installer. The legacy Bridge-owned setup surface is
-retired under the [setup retirement plan](setup-retirement-plan.md).
+Windows production uses the [single installer](windows-installation.md).
+The former Store distribution and Bridge-owned setup have been retired.
 
 At the v0.9.0 boundary, AkuSidecar used database schema 22 and accepted additive startup migration
 from schemas 7 through 21. That installed-app release manifest recorded
@@ -69,10 +67,7 @@ For v0.9.0, this contract applies to Windows x64 only. macOS and Linux packaging
 signing, and acceptance are deferred to a later release and must not appear as
 v0.9.0 assets or gates.
 
-The Store/companion implementation remains useful historical evidence in the
-[Chrome Store distribution contract](chrome-store-distribution-contract.md),
-[Windows runtime installer](windows-runtime-installer.md), and
-[Windows runtime updater](windows-runtime-updater.md).
+See [distribution history](distribution-history.md) for the former companion design.
 
 ## Authority and ownership
 
@@ -85,7 +80,7 @@ The Store/companion implementation remains useful historical evidence in the
 | Source tabs, login readiness, bounded capture, heartbeat | AkuBridge | AkuSidecar direct browser automation |
 | Browser engine and isolated profile | Installer/launcher-managed pinned Chromium | System Chrome or an arbitrary executable selected by the user |
 | OS process lifecycle | Launcher/update helper | A loopback web page or a hidden Sidecar watcher |
-| Native Messaging / companion host | Transitional compatibility boundary only | Target setup or update authority |
+| Reader activation | Dedicated UI extension and bundled reader broker | Capture extension, setup or software update |
 
 AkuBridge remains an internal implementation component. It is not a separately
 marketed or independently installed product in the target lane.
@@ -131,11 +126,9 @@ The exact platform paths may differ, but these invariants must hold:
 - repair and uninstall resolve paths from an ownership manifest and refuse
   paths that escape the installed root.
 
-The legacy runtime installer does not satisfy this layout: it stages the Native
-Host and Sidecar payload but not AkuBridge or pinned Chromium. A separate staged
-NSIS lane now consumes the verified installed-app tuple, writes the active
+The Windows installer consumes the verified installed-app tuple, writes the active
 pointer last, and preserves data and the isolated profile on ordinary uninstall.
-It remains intentionally unsigned; see the
+For signing and upgrade status, see the
 [current release evidence and remaining gaps](#current-release-evidence-and-remaining-gaps).
 
 ## Installed-app identity and trust
@@ -157,13 +150,13 @@ existing `production-offline` identity. The target profile binds:
 - exact pinned Chromium and app-shell policy.
 
 The current identity rules and five-profile registry are described in the
-[Bridge identity contract](bridge-identity-contract.md). Store and portable
-profiles remain historical implementation lanes during migration.
+[Bridge identity contract](bridge-identity-contract.md). Portable builds have
+a separate identity. Neither the launcher nor Sidecar discovers a trusted
+extension from the first connection.
 
-If Native Messaging is retained during migration, its manifest may allow only
-this exact installed-app origin and one installer-owned executable path. It
-must not become a general command runner. Native Messaging is transitional;
-the target lifecycle authority is the signed launcher/update boundary.
+The capture extension has no Native Messaging permission. Only the isolated
+UI extension can invoke the [reader broker](windows-reader-broker-packaging.md).
+The broker accepts bounded reader actions and cannot start or update Sidecar.
 
 ## Process graph
 
@@ -347,9 +340,7 @@ are explicitly deferred optimizations. The current architecture must not
 depend on them. A future delta updater must preserve the same signed complete-
 tuple postcondition and whole-tuple rollback semantics.
 
-The existing [Windows runtime updater](windows-runtime-updater.md) is a
-historical Sidecar-only/Native Messaging implementation record. It must not be
-read as the target update authority.
+The retired companion updater provides no evidence of whole-app rollback.
 
 ## Uninstall and data preservation
 
@@ -357,7 +348,7 @@ An ordinary uninstall must:
 
 - stop the app shell and all owned descendants;
 - remove the installed program root, Bridge payload, Chromium, and launcher;
-- remove any transitional Native Messaging registration;
+- remove only reader registrations still owned by this installation,
 - remove the installed-app identity/configuration;
 - preserve user data and any explicitly retained profile state.
 
@@ -385,8 +376,7 @@ validated to remain outside that root before any recursive removal.
   Native Messaging authority.
 - Bridge optional host permissions remain source-scoped, revocable, and
   user-consented.
-- Native Messaging, if retained, accepts exactly one extension origin and one
-  installer-owned executable path and exposes only fixed bounded actions.
+- The reader helper accepts one extension origin and fixed activation actions.
 - No setup or update flow accepts arbitrary download URLs, executable paths,
   shell commands, registry targets, or scripts.
 - Telemetry contains lifecycle/readiness/error metadata only; it excludes
@@ -435,8 +425,7 @@ replace or block this execution order.
 - Define the installed-app identity/profile and bundle manifest.
 - Define launcher arguments, profile/data paths, tuple compatibility, and
   rollback records.
-- Decide whether Native Messaging remains a transitional update bridge.
-- Preserve the current Store/companion documentation as historical evidence.
+- Reserve Native Messaging for the isolated reader broker.
 
 Gate: contract review confirms no target production step requires Web Store or
 system Chrome.
@@ -535,9 +524,7 @@ and independent production-login acceptance remain follow-up hardening.
   `scripts/build-windows-installed-app-installer.ps1` emits the Windows
   one-installer artifact; it is intentionally unsigned and has not received
   independent clean-machine certification;
-- macOS and Linux packaging are explicitly deferred from v0.9.0; the older
-  Windows/macOS companion and portable builders are historical/recovery tooling,
-  not this release's distribution path;
+- macOS and Linux remain deferred. Portable builders serve offline checks.
 - the current interactive development lane uses system Chrome Stable with a
   dedicated AkuBrowser profile and one-time manual unpacked Bridge loading;
   automated acceptance continues to use a fresh pinned Chromium profile;
@@ -549,8 +536,7 @@ and independent production-login acceptance remain follow-up hardening.
   to reach effective ready state before onboarding completes. Fresh-profile
   deny/grant, sign-in, restart, calibration, and failure-path acceptance have
   passed; duplicate Bridge setup/source-selection controls are removed;
-- the current runtime updater and Native Messaging lifecycle are Sidecar/
-  companion-oriented rather than whole-tuple app-managed;
+- the companion updater has been removed. Whole-app rollback remains unverified.
 - `production-app`, `production-installed-app`, launcher, tuple, and unsigned
   NSIS builder contracts exist, but code signing, atomic same-version repair,
   and whole-tuple rollback remain unimplemented;
@@ -578,9 +564,7 @@ and must not be silently interpreted as the active release path.
 - [Product contract](product-contract.md)
 - [Runtime contract](runtime-contract.md)
 - [Bridge identity contract](bridge-identity-contract.md)
-- [Historical Chrome Store distribution contract](chrome-store-distribution-contract.md)
-- [Historical Windows runtime installer](windows-runtime-installer.md)
-- [Historical Windows runtime updater](windows-runtime-updater.md)
+- [Historical distribution records](distribution-history.md)
 - [Stable release checklist](stable-release-checklist.md)
-- [Preview release](preview-release.md)
+- [Historical preview](preview-release.md)
 - [v0.9.0 Windows release notes](releases/v0.9.0.md)

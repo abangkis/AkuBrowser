@@ -1,41 +1,11 @@
 # AkuBrowser
 
-Current release target: **`v0.9.0-rc.8` for Windows x64**. Its planned distribution is one
-unsigned installer `.exe` containing AkuBrowserLauncher,
-AkuSidecar, the internal AkuBridge payload, pinned Chromium, c2patool, and the
-release configuration/checksums needed by the isolated app shell. The release
-must publish a SHA-256 checksum and explicitly disclose the unsigned SmartScreen
-trust state. Independent clean-machine acceptance is still pending. The canonical
-bundle boundary and gates are in the [installed-app distribution
-contract](docs/installed-app-distribution-contract.md).
+[Install or update AkuBrowser on Windows](docs/windows-installation.md) · [Privacy](PRIVACY.md) · [Release checklist](docs/stable-release-checklist.md)
 
-> **v0.9.0 RC8 distribution boundary.** The target release path is
-> one Windows x64 installed-app installer. It does not require the Chrome Web
-> Store, system Chrome, Developer Mode, a manually loaded extension, or a
-> separate runtime installer. The current candidate still carries an honest
-> unsigned/SmartScreen warning; users should verify the checksum of any published installer.
-> macOS and Linux are deferred and are not part of this release.
-
-> ### Chrome Web Store publication is frozen
->
-> The existing Chrome Web Store listing remains available to current users, but
-> no new Store builds are published. New production work targets the single
-> installed-app tuple, with AkuSidecar owning first-run onboarding in the
-> isolated app shell. The listing and portable ZIP are historical/recovery
-> lanes, not v0.9.0 RC8 release outputs. See the [installed-app distribution
-> target](docs/installed-app-distribution-contract.md).
-
-## Release downloads
-
-The next AkuBrowser `v0.9.0-rc.8` release
-will expose one Windows x64 installer `.exe` and its SHA-256 checksum as the
-supported download. It is intentionally unsigned, so Windows may show a
-SmartScreen warning. Verify the checksum and do not run it alongside the frozen
-Store edition.
-
-The old Windows/macOS runtime installers and portable bundles remain versioned
-historical/recovery assets. macOS and Linux downloads are explicitly deferred
-from v0.9.0 RC8.
+The Windows x64 installer includes the launcher, Sidecar, Chromium, internal
+AkuBridge extension and reader broker. Choose the installer and matching
+SHA-256 checksum from the same release. Each release has its own acceptance
+record. A development build does not establish installer readiness.
 
 AkuBrowser turns bounded samples from the user's chosen social feeds into one finite, source-backed Timeline. The current source registry supports four adapters: X, LinkedIn, Facebook, and opt-in Instagram. It is designed for people who want to keep up without surrendering their attention to another infinite feed.
 
@@ -67,33 +37,7 @@ assembly, checksums, launchers, and acceptance guidance, while keeping
 application runtime code in its component repositories. AkuBrowser has no Node
 package or application runtime of its own.
 
-### Historical shipped distribution (pre-v0.9.0)
-
-The staged consumer distribution path publishes the extension under the public
-name **AkuBrowser** while retaining `AkuBridge` as the internal component name.
-Its Native Messaging, companion installer, Store, and signed runtime-update
-gates are preserved as current implementation history in
-[`docs/chrome-store-distribution-contract.md`](docs/chrome-store-distribution-contract.md).
-Development and production extension IDs are named profiles in one registry;
-their generated runtime projections are defined in
-[`docs/bridge-identity-contract.md`](docs/bridge-identity-contract.md).
-
-The pre-v0.9.0 end-user deployment had exactly two independently updated products:
-AkuBridge from the Chrome Web Store and AkuSidecar from the signed platform
-feed. The Native Messaging host is an internal helper shipped inside the
-AkuSidecar installer, not a third deployable. AkuSupervisor remains optional
-development tooling and is never required or shipped to Store users.
-
-| Repository | Responsibility | Runtime |
-| --- | --- | --- |
-| `AkuBrowser` | Product contract, canonical schemas, distribution assembly, integration and artifact checks | PowerShell + POSIX shell release tooling |
-| `AkuBridge` | Read-only bounded Chrome capture | Browser JavaScript / Node test tooling |
-| `AkuSidecar` | UI, sessions, SQLite, reasoning, selection, personalization | Go |
-| `AkuSupervisor` | Optional development-only process ownership; excluded from end-user deployment | Rust |
-
-Only AkuBridge uses npm, because it is the Chrome extension. AkuSidecar is fully Go. In development AkuSupervisor may start Sidecar; production installation and update do not depend on Supervisor.
-
-## Development and v0.9.0 RC8 release build
+## Development and Windows builds
 
 Run the workspace check from this repository:
 
@@ -101,7 +45,10 @@ Run the workspace check from this repository:
 .\scripts\check.ps1
 ```
 
-That command first runs a fail-fast integration identity check across the release manifest and the public Bridge/Sidecar declarations, then verifies schemas, runs Go tests in AkuSidecar, and runs npm checks inside AkuBridge. The identity check is development/release tooling only: AkuBridge and AkuSidecar do not import one another or read sibling repositories at runtime. It does not read AkuSupervisor configuration or require AkuSupervisor to be present. AkuBrowser itself does not install npm dependencies.
+The check scans all three repositories for retired distribution dependencies,
+then verifies the release identity, schemas, Sidecar Go tests and Bridge npm
+checks. The integration scripts run only during development and packaging.
+Each component runs independently of its sibling checkouts.
 
 For normal local operation, build AkuSidecar and let AkuSupervisor own its lifecycle:
 
@@ -110,23 +57,16 @@ cd ..\AkuSidecar
 .\scripts\restart-dev.ps1
 ```
 
-Open `http://127.0.0.1:11122` (or `http://localhost:11122`). Load
-`..\AkuBridge` as an unpacked Chrome extension once; subsequent extension
-reloads use the Sidecar's cooperative `reload_self` contract. AkuSupervisor
-remains only the generic process owner.
+For development only, open the dedicated capture profile and load the
+workspace AkuBridge folder once. Use the development instructions in
+[AkuSidecar](https://github.com/abangkis/AkuSidecar/blob/main/README.md) for origin and connection recovery.
+Keep the development service and installed app on separate machines or run
+only one at a time. Both use loopback port 11122.
 
-The v0.9.0 RC8 installed app uses the bundled pinned Chromium profile and
-does not require system Chrome or manual extension loading. Codex App with App
-Server remains an external prerequisite and must be installed and signed in
-locally. An optional Gemini provider accepts a user-supplied key through the
-Sidecar credential flow; provider hot-swaps apply at an idle boundary. The four
-source adapters are X, LinkedIn, Facebook, and opt-in Instagram. AkuSidecar
-uses the schema declared in the current [release manifest](release/release-manifest.json)
-and owns first-run onboarding, source readiness, and Timeline
-state. See [Preview/release candidate notes](docs/preview-release.md).
-
-The portable ZIP and Chrome Web Store package are historical/recovery lanes and
-are not v0.9.0 RC8 distribution paths.
+Check the source candidate from this repository with
+`node scripts/check-runtime-identity.mjs .. --source-candidate` and
+`node scripts/check-distribution-boundary.mjs`. The default release check
+uses the release manifest and can fail while source and release pins differ.
 
 Build and validate the Windows installed-app release from this repository:
 
@@ -167,38 +107,6 @@ as an alias. These outputs are for testing only.
 
 The package includes the pinned Node runtime, Quiet worker, and Bridge assets. The verifier checks their hashes and initializes the packaged worker. The legacy Headless launcher is excluded. Use a disposable profile for interactive testing on port 11122.
 
-### Historical portable preview build
-
-The following historical commands require matching sources and a portable
-release manifest. The current stable manifest targets the installed app.
-
-```powershell
-.\scripts\build-windows-preview.ps1
-.\scripts\test-windows-preview.ps1
-```
-
-The generated directory, ZIP, and ZIP checksum are written beneath
-`artifacts\`. Use `-AllowDirty` only while developing the pipeline; a publishable
-artifact requires clean AkuBrowser, AkuSidecar, and AkuBridge source trees.
-
-The old `scripts/run-windows-stable-gate.ps1` flow produces the historical
-Store/portable release kit. It is not the active v0.9.0 one-installer gate; keep
-its outputs only for recovery and historical reproduction.
-
-For a local release checkpoint, use the reconciled workflow instead:
-
-```powershell
-.\scripts\prepare-local-release.ps1
-```
-
-It builds and smoke-tests the bundle, waits for Sidecar update readiness,
-atomically rebuilds the Supervisor-owned development executable, verifies the
-new health version, and reloads AkuBridge only when its capability heartbeat is
-not already compatible. `runtime\dev\aku-sidecar.exe.runtime-state.json` records
-the exact development source commit and binary hash. The workflow never tags,
-pushes, or uploads a release. Use `-SkipDevelopmentSync` only when intentionally
-building an isolated artifact without changing the active development runtime.
-
 ## OpenAI Build Week
 
 AkuBrowser began as an early bounded X/LinkedIn prototype and was materially
@@ -221,44 +129,10 @@ submission-period extensions, and the release/judge workflow are in
 [`BUILD_WEEK.md`](BUILD_WEEK.md). The copy-ready project story is in
 [`docs/openai-build-week-submission.md`](docs/openai-build-week-submission.md).
 
-macOS and Linux packaging are deferred from v0.9.0. Their historical preview
-instructions remain below for reproducibility, but they are not release gates
-for this Windows-only candidate.
-
-On macOS, the historical preview boundary was packaged with the native Go
-Sidecar and the unpacked AkuBridge extension. Go, Node.js, npm, and the macOS
-`zip` tools were needed on the build machine; end users needed Codex App/App
-Server and Chrome. Build and smoke-test the historical host architecture with:
-
-```sh
-./scripts/build-macos-preview.sh
-./scripts/test-macos-preview.sh
-```
-
-The default target matches the build Mac. Use `--architecture x64` or
-`--architecture arm64` for a native single-architecture artifact, or
-`--architecture universal` for a dual-architecture form. Use
-`--allow-dirty` only for local pipeline development; a publishable artifact
-requires clean AkuBrowser, AkuSidecar, and AkuBridge source trees. The artifact
-directory, ZIP, and ZIP checksum are written beneath `artifacts/`. Installation
-and launcher details are in
-[`release/macos/README.md`](release/macos/README.md).
-Build the historical Chrome Web Store macOS companion separately with
-`scripts/build-macos-runtime-installer.sh`; validate its payload with
-`scripts/test-macos-runtime-installer.sh`. The stable `v0.7.9` release uses an
-explicitly disclosed unsigned package, a pinned universal C2PA tool, and an
-Installer warning page. Users must verify the adjacent SHA-256
-and use macOS **Privacy & Security > Open Anyway** if Gatekeeper blocks the
-package; they must never disable Gatekeeper globally. Developer ID Application
-and Installer identities and notarization remain future hardening work. Stable
-runtime-update manifests use the Mac signing-request producer and Windows
-finalizer documented in `docs/github-macos-signing-handoff.md`; the private key
-never leaves Windows.
-
 ## Canonical documentation
 
 - [Installed-app distribution target](docs/installed-app-distribution-contract.md)
-- [v0.9.0 Windows release notes](docs/releases/v0.9.0.md)
+- [Windows installation, updates and troubleshooting](docs/windows-installation.md)
 - [AkuBrowserLauncher Windows vertical slice](launcher/README.md)
 - [Product contract](docs/product-contract.md)
 - [Runtime contract](docs/runtime-contract.md)
@@ -268,15 +142,12 @@ never leaves Windows.
 - [Personal Memory product roadmap](docs/personal-memory-roadmap.md)
 - [Living Topics Thin Slice contract](docs/living-topics-thin-slice-contract.md)
 - [Living Topics Full Stage 1 contract](docs/living-topics-full-stage-1-contract.md)
-- [Preview release](docs/preview-release.md)
 - [Build output retention and acceptance state](docs/build-output-lifecycle.md)
 - [Stable release checklist](docs/stable-release-checklist.md)
 - [Windows clean-machine Step 3B](docs/windows-clean-machine-3b.md)
-- [Windows preview acceptance](docs/windows-preview-acceptance.md)
-- [macOS preview acceptance](docs/macos-preview-acceptance.md)
 - [Build Week evidence and judge checklist](BUILD_WEEK.md)
 - [OpenAI Build Week final project story](docs/openai-build-week-submission.md)
 - [Bridge Contract v2](contracts/bridge-contract-v2.md)
 - [Active machine-readable schemas](contracts/README.md)
 
-Historical experiments and superseded contracts live in Git history, not in the active documentation set.
+Published release records and archived design decisions retain their original versions. See [distribution history](docs/distribution-history.md).

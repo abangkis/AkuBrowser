@@ -1,5 +1,9 @@
 # AkuBrowser v0.9.0-rc.9 Windows release candidate
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Status: **v0.9.0-rc.9 published prerelease, intentionally unsigned**.
 Use the [release version policy](release-version-policy.md) to reconcile the
 product, Sidecar, native host, and separately versioned Bridge before freeze.

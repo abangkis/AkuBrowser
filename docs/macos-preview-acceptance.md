@@ -1,5 +1,9 @@
 # macOS preview acceptance
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 AkuBrowser owns the macOS distribution boundary across the component
 repositories; AkuSupervisor and AkuSupervisorConformance are not packaged.
 The `v0.7.9-preview1` target contains one `macos-universal` ZIP and one

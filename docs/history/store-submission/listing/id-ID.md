@@ -1,3 +1,5 @@
+> Arsip teks listing. Jalur distribusi ini telah dihentikan.
+
 # AkuBrowser
 
 ## Ringkasan singkat

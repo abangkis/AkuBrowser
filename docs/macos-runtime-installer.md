@@ -1,5 +1,9 @@
 # AkuBrowser Runtime macOS installer
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Status: 0.7.9 implementation contract.
 
 > **Historical companion-installer contract — superseded for target

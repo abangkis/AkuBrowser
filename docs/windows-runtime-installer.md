@@ -1,5 +1,9 @@
 # AkuBrowser Runtime Windows installer
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 Status: Stage 4 implementation, 28 July 2026.
 
 > **Historical companion-installer contract — superseded for target

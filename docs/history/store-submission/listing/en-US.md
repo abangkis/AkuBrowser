@@ -1,3 +1,5 @@
+> Historical listing copy. This edition is retired.
+
 # AkuBrowser
 
 ## Short description

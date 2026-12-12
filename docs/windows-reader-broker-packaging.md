@@ -4,8 +4,7 @@ The Windows installed-app tuple includes a separately identified UI broker:
 `aku-reader-broker.exe`, `ui-reader-broker/`, and
 `com.akubrowser.reader_activation.json`. Its only allowed native-messaging
 origin is `chrome-extension://dlibmmlopdahibfniinemhnghlifiple/`.
-AkuBridge and the transitional `com.akubrowser.runtime` host are not granted
-access to activation.
+AkuBridge has no access to reader activation or Native Messaging.
 
 The helper manifest uses the sibling executable name, which Windows native
 messaging resolves relative to the manifest directory. This keeps all tuple

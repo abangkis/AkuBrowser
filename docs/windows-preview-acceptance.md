@@ -1,5 +1,9 @@
 # Windows preview acceptance
 
+> **Historical record.** The instructions and tool paths below apply to earlier
+> builds only. See [Windows installation](windows-installation.md) and
+> [current release checks](stable-release-checklist.md).
+
 AkuBrowser owns distribution. AkuSidecar and AkuBridge remain source component
 repositories; AkuSupervisor and AkuSupervisorConformance are not packaged.
 
