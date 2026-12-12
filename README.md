@@ -147,20 +147,29 @@ checksum. Automated checks validate the tuple, hashes, launcher, and PE
 structure; the broader clean-machine matrix remains documented in the [stable
 release checklist](docs/stable-release-checklist.md).
 
-To build a local Quiet verification package from the source-candidate identity, run:
+Development, portable preview and installed-app builds exclude the legacy
+Headless collector by default. They retain the pinned Node runtime for Quiet
+and screenshots. Use matching AkuSidecar and AkuBrowser sources.
+
+For local verification, `-SourceCandidate` selects the source identity in
+`contracts/source-candidate-identity.json`. It keeps the published release
+manifest unchanged. The installed-app scripts still accept `-QuietVerification`
+as an alias. These outputs are for testing only.
 
 ```powershell
-./scripts/build-windows-installed-app.ps1 -QuietVerification
-./scripts/test-windows-installed-app-builder.ps1 -QuietVerification `
+./scripts/build-windows-installed-app.ps1 -SourceCandidate
+./scripts/test-windows-installed-app-builder.ps1 -SourceCandidate `
   -ArtifactDirectory ./build/AkuBrowser-0.9.0-windows-x64-installed-app-quiet-verification
+./scripts/build-windows-preview.ps1 -SourceCandidate
+./scripts/test-windows-preview.ps1 -SourceCandidate
 ```
 
 The package includes the pinned Node runtime, Quiet worker, and Bridge assets. The verifier checks their hashes and initializes the packaged worker. The legacy Headless launcher is excluded. Use a disposable profile for interactive testing on port 11122.
 
 ### Historical portable preview build
 
-The following commands reproduce the pre-v0.9.0 portable recovery lane; they
-are not the active single-installer release gate:
+The following historical commands require matching sources and a portable
+release manifest. The current stable manifest targets the installed app.
 
 ```powershell
 .\scripts\build-windows-preview.ps1

@@ -3,7 +3,8 @@ param(
     [string] $OutputRoot = "",
     [string] $C2paToolPath = "",
     [switch] $SkipValidation,
-    [switch] $AllowDirty
+    [switch] $AllowDirty,
+    [switch] $SourceCandidate
 )
 
 . (Join-Path $PSScriptRoot 'source-cache.ps1')
@@ -18,7 +19,9 @@ $bridgeRoot = Join-Path $workspaceRoot "AkuBridge"
 $sidecarRoot = Join-Path $workspaceRoot "AkuSidecar"
 $releaseManifestPath = Join-Path $browserRoot "release\release-manifest.json"
 $bridgeIdentityRegistryPath = Join-Path $browserRoot "config\bridge-identities.json"
-& node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") $workspaceRoot
+$identityArgs = @($workspaceRoot)
+if ($SourceCandidate) { $identityArgs += '--source-candidate' }
+& node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") @identityArgs
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract check failed before Windows preview build." }
 if ([string]::IsNullOrWhiteSpace($C2paToolPath)) {
     $C2paToolPath = (& (Join-Path $PSScriptRoot "provision-shared-c2patool.ps1") | Out-String).Trim()
@@ -68,12 +71,32 @@ function Reset-ArtifactPath([string] $Path, [string] $AllowedRoot, [switch] $Dir
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
-    $OutputRoot = Join-Path $browserRoot "artifacts"
+    $OutputRoot = if ($SourceCandidate) { Join-Path $browserRoot "build" } else { Join-Path $browserRoot "artifacts" }
 }
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 
 $release = Read-Json $releaseManifestPath
+if ($SourceCandidate) {
+    # Project only the portable components. Stable installer metadata must stay out of this ZIP.
+    $candidate = Read-Json (Join-Path $browserRoot "contracts/source-candidate-identity.json")
+    $release = [ordered]@{
+        schemaVersion = $release.schemaVersion
+        product = $release.product
+        version = $release.version
+        channel = "source-candidate"
+        distribution = [ordered]@{
+            authorityRepository = $release.distribution.authorityRepository
+            windows = @{ architecture = $release.distribution.windows.architecture; format = "portable-zip" }
+            offlineBundle = $release.distribution.offlineBundle
+        }
+        components = [ordered]@{
+            akuBridge = $candidate.components.akuBridge
+            akuSidecar = $candidate.components.akuSidecar
+            c2paTool = $release.components.c2paTool
+        }
+    }
+}
 $bridgeIdentityRegistry = Read-Json $bridgeIdentityRegistryPath
 $bridgePackage = Read-Json (Join-Path $bridgeRoot "package.json")
 $bridgeManifest = Read-Json (Join-Path $bridgeRoot "manifest.json")
@@ -123,12 +146,17 @@ if ($dirtyRepositories.Count -gt 0 -and -not $AllowDirty) {
     throw "Release sources must be clean. Dirty repositories: $($dirtyRepositories -join ', '). Use -AllowDirty only for a local candidate."
 }
 
-if (-not $SkipValidation) {
+if (-not $SkipValidation -and $SourceCandidate) {
+    & node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Bridge identity registry validation failed." }
+    & (Join-Path $PSScriptRoot "test-headless-worker-packaging.ps1") | Out-Null
+} elseif (-not $SkipValidation) {
     & (Join-Path $PSScriptRoot "check.ps1") -DistributionOnly
     if ($LASTEXITCODE -ne 0) { throw "Distribution component validation failed." }
 }
 
 $artifactName = "AkuBrowser-$($release.version)-windows-x64"
+if ($SourceCandidate) { $artifactName += "-source-candidate" }
 $artifactRoot = Join-Path $OutputRoot $artifactName
 $zipPath = Join-Path $OutputRoot "$artifactName.zip"
 $zipChecksumPath = "$zipPath.sha256"
@@ -159,7 +187,7 @@ try {
     $env:GOTMPDIR = $sourceBuildEnvironment.TempDirectory
     Push-Location $sidecarRoot
     try {
-        & go build -trimpath -ldflags "-s -w" -o $sidecarOutput .\cmd\akusidecar
+        & go build -tags without_legacy_headless -trimpath -ldflags "-s -w" -o $sidecarOutput .\cmd\akusidecar
         if ($LASTEXITCODE -ne 0) { throw "AkuSidecar release build failed." }
     }
     finally { Pop-Location }
@@ -181,7 +209,10 @@ Assert-True ([string]$captureWorkerProvenance.status -eq "ok") "Capture worker s
 Copy-Item -LiteralPath $C2paToolPath -Destination $c2paToolOutput
 $c2paLicenseOutput = Join-Path $artifactRoot "third-party\c2patool"
 New-Item -ItemType Directory -Force -Path $c2paLicenseOutput | Out-Null
-Copy-Item -LiteralPath (Join-Path $browserRoot "release\third-party\c2patool\LICENSE-MIT") -Destination $c2paLicenseOutput
+# Restore the pinned upstream LF bytes even on Git checkouts with autocrlf.
+$mitPath = Join-Path $c2paLicenseOutput "LICENSE-MIT"
+Write-Utf8NoBom $mitPath ([IO.File]::ReadAllText((Join-Path $browserRoot "release\third-party\c2patool\LICENSE-MIT")).Replace("`r`n", "`n"))
+Assert-True ((Get-FileHash -LiteralPath $mitPath -Algorithm SHA256).Hash -eq $release.components.c2paTool.licenseSha256.mit) "Bundled c2patool MIT license differs from its pin."
 Copy-Item -LiteralPath (Join-Path $browserRoot "release\third-party\c2patool\THIRD-PARTY-NOTICE.md") -Destination $c2paLicenseOutput
 $c2paApacheLicense = (Get-Content -LiteralPath (Join-Path $browserRoot "LICENSE") -Raw).
     Replace("`r`n", "`n").
@@ -211,7 +242,7 @@ $packageConfig.deployment = [ordered]@{
     bridgeIdentityProfile = $bridgeIdentityProfile
     releaseVersion = [string]$release.version
     sourceFreeze = ($sourceCommits.Values -join ":")
-    artifactId = "AkuBrowser-$($release.version)-windows-x64"
+    artifactId = $artifactName
 }
 Write-Utf8NoBom (Join-Path $configDirectory "sidecar.json") ($packageConfig | ConvertTo-Json -Depth 10)
 
@@ -242,7 +273,11 @@ $packagedBridgeVerificationText = & node (Join-Path $PSScriptRoot "fingerprint-e
 if ($LASTEXITCODE -ne 0) { throw "Packaged AkuBridge fingerprint failed." }
 $packagedBridgeVerification = ($packagedBridgeVerificationText | Out-String) | ConvertFrom-Json
 
-Copy-Item -LiteralPath $releaseManifestPath -Destination (Join-Path $artifactRoot "release-manifest.json")
+if ($SourceCandidate) {
+    Write-Utf8NoBom (Join-Path $artifactRoot "release-manifest.json") ($release | ConvertTo-Json -Depth 12)
+} else {
+    Copy-Item -LiteralPath $releaseManifestPath -Destination (Join-Path $artifactRoot "release-manifest.json")
+}
 Copy-Item -LiteralPath (Join-Path $browserRoot "release\windows\Start-AkuBrowser.ps1") -Destination $artifactRoot
 Copy-Item -LiteralPath (Join-Path $browserRoot "release\windows\Start-AkuBrowser.cmd") -Destination $artifactRoot
 Copy-Item -LiteralPath (Join-Path $browserRoot "release\windows\README.md") -Destination (Join-Path $artifactRoot "README.md")
@@ -311,7 +346,7 @@ Complete-AkuOutput -Id $outputOwner
 
 [ordered]@{
     status = "ok"
-    candidate = [bool]$AllowDirty
+    candidate = ($SourceCandidate -or $AllowDirty)
     version = $release.version
     artifactDirectory = $artifactRoot
     zip = $zipPath

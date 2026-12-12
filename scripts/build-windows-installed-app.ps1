@@ -4,7 +4,7 @@ param(
     [string] $ChromiumRoot = "",
     [string] $C2paToolPath = "",
     [switch] $AllowDirty,
-    [switch] $QuietVerification
+    [Alias('QuietVerification')] [switch] $SourceCandidate
 )
 
 . (Join-Path $PSScriptRoot 'source-cache.ps1')
@@ -126,7 +126,7 @@ Assert-True (Test-Path -LiteralPath $bridgeRoot -PathType Container) "AkuBridge 
 Assert-True (Test-Path -LiteralPath $sidecarRoot -PathType Container) "AkuSidecar source root was not found: $sidecarRoot"
 
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
-    $OutputRoot = if ($QuietVerification) { Join-Path $browserRoot "build" } else { Join-Path $browserRoot "artifacts" }
+    $OutputRoot = if ($SourceCandidate) { Join-Path $browserRoot "build" } else { Join-Path $browserRoot "artifacts" }
 }
 if ([string]::IsNullOrWhiteSpace($ChromiumRoot)) {
     $ChromiumRoot = Join-Path $sidecarRoot "runtime\chromium"
@@ -156,7 +156,7 @@ Assert-True ([string]$installedApp.database.rollbackStatus -eq "not-implemented"
 
 $components = $release.components
 $identityArgs = @($workspaceRoot)
-if ($QuietVerification) {
+if ($SourceCandidate) {
     $components = (Read-Json (Join-Path $browserRoot "contracts/source-candidate-identity.json")).components
     $identityArgs += "--source-candidate"
 }
@@ -218,7 +218,7 @@ $c2paVersionText = (& $C2paToolPath --version | Out-String).Trim()
 Assert-True ($LASTEXITCODE -eq 0 -and $c2paVersionText -eq "c2patool $($c2paPin.version)") "c2patool version differs from the release pin: $c2paVersionText"
 
 $artifactName = "AkuBrowser-$($release.version)-windows-x64-installed-app"
-if ($QuietVerification) { $artifactName += "-quiet-verification" }
+if ($SourceCandidate) { $artifactName += "-quiet-verification" }
 $artifactRoot = Join-Path $OutputRoot $artifactName
 $versionRoot = Join-Path $artifactRoot (Join-Path "runtime\versions" ([string]$release.version))
 $artifactCreated = $false
@@ -247,9 +247,7 @@ try {
         $env:GOTMPDIR = $sourceBuildEnvironment.TempDirectory
         Push-Location $sidecarRoot
         try {
-            $sidecarFlags = @()
-            if ($QuietVerification) { $sidecarFlags += @("-tags", "without_legacy_headless") }
-            & go build @sidecarFlags -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
+            & go build -tags without_legacy_headless -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "AkuSidecar.exe") .\cmd\akusidecar
             if ($LASTEXITCODE -ne 0) { throw "AkuSidecar release build failed." }
             & go build -buildvcs=false -trimpath -ldflags "-s -w" -o (Join-Path $versionRoot "aku-reader-broker.exe") .\cmd\aku-reader-broker
             if ($LASTEXITCODE -ne 0) { throw "Windows reader activation broker release build failed." }
@@ -274,7 +272,7 @@ try {
     }
 
     $captureWorkerDirectory = Join-Path $versionRoot "capture-worker"
-    $captureWorkerResultText = & (Join-Path $PSScriptRoot "stage-capture-worker.ps1") -DestinationDirectory $captureWorkerDirectory -QuietVerification:$QuietVerification
+    $captureWorkerResultText = & (Join-Path $PSScriptRoot "stage-capture-worker.ps1") -DestinationDirectory $captureWorkerDirectory
     $captureWorkerProvenance = ($captureWorkerResultText | Out-String) | ConvertFrom-Json
     Assert-True ([string]$captureWorkerProvenance.status -eq "ok") "Capture worker staging did not report success."
 
@@ -283,7 +281,10 @@ try {
     $licenseDirectory = Join-Path $versionRoot "third-party\c2patool"
     New-Item -ItemType Directory -Force -Path $licenseDirectory | Out-Null
     $licenseSource = Join-Path $browserRoot "release\third-party\c2patool"
-    Copy-Item -LiteralPath (Join-Path $licenseSource "LICENSE-MIT") -Destination $licenseDirectory -Force
+    # Restore the pinned upstream LF bytes even on Git checkouts with autocrlf.
+    $mitPath = Join-Path $licenseDirectory "LICENSE-MIT"
+    Write-Utf8NoBom $mitPath ([IO.File]::ReadAllText((Join-Path $licenseSource "LICENSE-MIT")).Replace("`r`n", "`n"))
+    Assert-True ((Get-FileHash -LiteralPath $mitPath -Algorithm SHA256).Hash -eq $c2paPin.licenseSha256.mit) "Bundled c2patool MIT license differs from its pin."
     Copy-Item -LiteralPath (Join-Path $licenseSource "THIRD-PARTY-NOTICE.md") -Destination $licenseDirectory -Force
     $apacheLicense = (Get-Content -LiteralPath (Join-Path $browserRoot "LICENSE") -Raw).
         Replace("`r`n", "`n").
@@ -431,7 +432,6 @@ try {
         }
         payload = $payload
     }
-    if (-not $QuietVerification) { $manifest.headlessWorkerPath = "capture-worker/headless/worker" }
     $versionManifestPath = Join-Path $versionRoot "manifest.json"
     Write-Utf8NoBom $versionManifestPath ($manifest | ConvertTo-Json -Depth 12)
 
@@ -457,7 +457,7 @@ try {
     Assert-True ([string]$probe.bridgeContractVersion -eq [string]$components.akuBridge.contractVersion) "Staged AkuSidecar Bridge contract differs from the release tuple."
     Assert-True ([int]$probe.configVersion -eq 1) "Staged AkuSidecar config contract is unexpected."
     $databaseContract = $installedApp.database
-    if ($QuietVerification) {
+    if ($SourceCandidate) {
         Assert-True ([int]$probe.databaseSchemaVersion -gt 0) "Candidate must report a database schema."
         $databaseContract = [ordered]@{ currentSchemaVersion = [int]$probe.databaseSchemaVersion; rollbackStatus = "not-implemented" }
     } else {
@@ -494,9 +494,9 @@ try {
         version = [string]$release.version
         platform = "windows-x64"
         format = "installed-app-tuple"
-        status = if ($QuietVerification) { "verification-only" } else { "stable-unsigned" }
+        status = if ($SourceCandidate) { "verification-only" } else { "stable-unsigned" }
         signedInstaller = $false
-        installerStatus = if ($QuietVerification) { "not-for-installation" } else { "release-ready-unsigned" }
+        installerStatus = if ($SourceCandidate) { "not-for-installation" } else { "release-ready-unsigned" }
         sourceCommits = $sourceState.commits
         sourceDirty = @($sourceState.dirty)
         bridgeIdentity = [ordered]@{

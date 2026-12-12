@@ -7,7 +7,7 @@ param(
     [string] $PinPath = "",
     [string] $ArchivePath = "",
     [string] $CacheRoot = "",
-    [switch] $QuietVerification
+    [switch] $IncludeLegacyHeadless
 )
 
 $ErrorActionPreference = "Stop"
@@ -215,7 +215,7 @@ Assert-True ($actualArchiveHash -eq $expectedArchiveHash) "Node.js official dist
 
 # Preserve relative ESM imports. Quiet packaging never enumerates the legacy tree.
 $roots = @('workerassets/shared')
-if (-not $QuietVerification) { $roots += @('workerassets/owned', 'headless/worker') }
+if ($IncludeLegacyHeadless) { $roots += @('workerassets/owned', 'headless/worker') }
 $sourceFiles = @(foreach ($relativeRoot in $roots) {
     $source = Join-Path $SourceDirectory $relativeRoot
     Assert-True (Test-Path -LiteralPath $source -PathType Container) "Missing worker source: $source"
@@ -230,7 +230,7 @@ $sourceFiles = @(foreach ($relativeRoot in $roots) {
     }
 })
 $entries = @('workerassets/shared/quiet-worker.mjs', 'workerassets/shared/worker-runtime.mjs')
-if (-not $QuietVerification) {
+if ($IncludeLegacyHeadless) {
     $entries += @('workerassets/owned/chrome.mjs', 'headless/worker/worker.mjs', 'headless/worker/chrome.mjs', 'headless/worker/windowed-identity.mjs', 'headless/worker/source-concurrent-adapter.mjs')
 }
 foreach ($entry in $entries) {

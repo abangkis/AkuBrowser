@@ -77,7 +77,7 @@ $pin = [ordered]@{
 [IO.File]::WriteAllText($pinPath, ($pin | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
 
 try {
-    $stageText = & $helperPath `
+    $stageText = & $helperPath -IncludeLegacyHeadless `
         -DestinationDirectory $destination `
         -SourceDirectory $collection `
         -WorkerLicensePath $workerLicensePath `
@@ -120,6 +120,16 @@ try {
     Assert-True (@(Compare-Object $expectedFiles $stagedFiles).Count -eq 0) "Staged runtime inventory differs from the expected production payload."
     Assert-True ([int]$result.workerSourceFiles -eq ($expectedSources.Count + $sharedFiles.Count + 1)) "Staging source count includes excluded files or omits production sources."
 
+    # The same fixture has a complete legacy tree. Standard builds must ignore it.
+    $standard = Join-Path $testRoot 'standard/capture-worker'
+    & $helperPath -DestinationDirectory $standard -SourceDirectory $collection -WorkerLicensePath $workerLicensePath `
+        -PinPath $pinPath -ArchivePath $archivePath -CacheRoot (Join-Path $testRoot 'standard-cache') | Out-Null
+    $standardFiles = @(Get-ChildItem -LiteralPath $standard -File -Recurse -Force | ForEach-Object {
+        $_.FullName.Substring($standard.Length + 1).Replace('\', '/')
+    })
+    $expectedStandard = @($sharedFiles | ForEach-Object { "workerassets/shared/$_" }) + @("node.exe", "LICENSE", "LICENSE-AkuSidecar", "node.pin.json")
+    Assert-True (@(Compare-Object $expectedStandard $standardFiles).Count -eq 0) "Standard worker inventory must contain only the shared runtime."
+
     $badPinPath = Join-Path $testRoot "bad-node.pin.json"
     $pin.distributionSha256 = "0" * 64
     $badPin = $pin
@@ -148,6 +158,7 @@ try {
         colocatedTestsExcluded = $true
         productionSourcesPreserved = $true
         exactInventory = $true
+        standardSharedOnly = $true
         rejectedBadArchiveHash = $rejected
     } | ConvertTo-Json -Depth 5
 }

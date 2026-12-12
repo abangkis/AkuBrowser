@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string] $ArtifactDirectory = "",
-    [string] $ZipPath = ""
+    [string] $ZipPath = "",
+    [switch] $SourceCandidate
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,6 +10,12 @@ $browserRoot = Split-Path -Parent $PSScriptRoot
 $workspaceRoot = Split-Path -Parent $browserRoot
 $release = Get-Content -LiteralPath (Join-Path $browserRoot "release\release-manifest.json") -Raw | ConvertFrom-Json
 $bridgeIdentityRegistry = Get-Content -LiteralPath (Join-Path $browserRoot "config\bridge-identities.json") -Raw | ConvertFrom-Json
+if ($SourceCandidate) {
+    $candidate = Get-Content -LiteralPath (Join-Path $browserRoot "contracts/source-candidate-identity.json") -Raw | ConvertFrom-Json
+    $release.channel = "source-candidate"
+    $release.components.akuBridge = $candidate.components.akuBridge
+    $release.components.akuSidecar = $candidate.components.akuSidecar
+}
 $bridgeIdentityProfile = [string]$release.distribution.offlineBundle.bridgeIdentityProfile
 $bridgeIdentityProperty = $bridgeIdentityRegistry.profiles.PSObject.Properties[$bridgeIdentityProfile]
 if ($bridgeIdentityRegistry.schemaVersion -ne 2 -or [string]::IsNullOrWhiteSpace($bridgeIdentityProfile) -or $null -eq $bridgeIdentityProperty) {
@@ -61,7 +68,11 @@ function Remove-TemporaryDirectory([string] $Path) {
 
 if ([string]::IsNullOrWhiteSpace($ArtifactDirectory)) {
     if ([string]::IsNullOrWhiteSpace($ZipPath)) {
-        $ZipPath = Join-Path $browserRoot "artifacts\AkuBrowser-$($release.version)-windows-x64.zip"
+        $ZipPath = if ($SourceCandidate) {
+            Join-Path $browserRoot "build/AkuBrowser-$($release.version)-windows-x64-source-candidate.zip"
+        } else {
+            Join-Path $browserRoot "artifacts/AkuBrowser-$($release.version)-windows-x64.zip"
+        }
     }
     $ZipPath = [IO.Path]::GetFullPath($ZipPath)
     if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) {
@@ -71,7 +82,7 @@ if ([string]::IsNullOrWhiteSpace($ArtifactDirectory)) {
     New-Item -ItemType Directory -Force -Path $extractionRoot | Out-Null
     try {
         Expand-Archive -LiteralPath $ZipPath -DestinationPath $extractionRoot
-        & $PSCommandPath -ArtifactDirectory $extractionRoot
+        & $PSCommandPath -ArtifactDirectory $extractionRoot -SourceCandidate:$SourceCandidate
     }
     finally {
         Remove-TemporaryDirectory -Path $extractionRoot
@@ -123,7 +134,7 @@ function ConvertTo-NativeArgument([string] $Value) {
 foreach ($required in @(
     "AkuSidecar.exe",
     "capture-worker\node.exe",
-    "capture-worker\headless\worker\worker.mjs",
+    "capture-worker\workerassets\shared\worker-runtime.mjs",
     "capture-worker\workerassets\shared\quiet-worker.mjs",
     "capture-worker\node.pin.json",
     "capture-worker\LICENSE",
@@ -150,6 +161,11 @@ foreach ($required in @(
 )) {
     Assert-True (Test-Path -LiteralPath (Join-Path $ArtifactDirectory $required) -PathType Leaf) "Artifact is missing $required"
 }
+
+foreach ($excluded in @('capture-worker/headless', 'capture-worker/workerassets/owned', 'capture-worker/workerassets/native-pilot')) {
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $ArtifactDirectory $excluded))) "Unexpected capture worker payload: $excluded"
+}
+Assert-True (-not (Test-Path -LiteralPath (Join-Path $ArtifactDirectory "headless-worker"))) "Obsolete worker directory shipped."
 
 $bundleReadme = Get-Content -LiteralPath (Join-Path $ArtifactDirectory "README.md") -Raw
 $bridgeInstallInstruction = $bundleReadme.IndexOf('Load unpacked', [StringComparison]::OrdinalIgnoreCase)
@@ -182,6 +198,13 @@ $artifactManifest = Get-Content -LiteralPath (Join-Path $ArtifactDirectory "arti
 $bridgeManifest = Get-Content -LiteralPath (Join-Path $ArtifactDirectory "AkuBridge\manifest.json") -Raw | ConvertFrom-Json
 $packageConfig = Get-Content -LiteralPath (Join-Path $ArtifactDirectory "config\sidecar.json") -Raw | ConvertFrom-Json
 $captureWorkerPin = Get-Content -LiteralPath (Join-Path $ArtifactDirectory "capture-worker\node.pin.json") -Raw | ConvertFrom-Json
+foreach ($metadata in @($artifactRelease, $artifactManifest)) {
+    Assert-True ($metadata.channel -eq $release.channel) "Preview channel differs from the selected build."
+    foreach ($name in @('akuSidecar', 'akuBridge')) {
+        Assert-True ($metadata.components.$name.version -eq $release.components.$name.version -and
+                     $metadata.components.$name.runtimeRevision -eq $release.components.$name.runtimeRevision) "Preview identity mismatch: $name"
+    }
+}
 Assert-True ($artifactRelease.version -eq $release.version) "Artifact release version differs from AkuBrowser."
 Assert-True ($bridgeManifest.version_name -eq $release.components.akuBridge.version) "Bundled AkuBridge product version differs from the release tuple."
 Assert-True ($bridgeManifest.version -eq $release.components.akuBridge.chromeVersion) "Bundled AkuBridge Chrome version differs from the release tuple."
@@ -293,7 +316,8 @@ try {
     Assert-True ($bootstrap.settings.loadProfile -eq "standard") "Packaged fresh database does not use Standard 1x."
     Assert-True ($bootstrap.settings.aiDetectionPresentation -eq "drawer") "Packaged fresh database does not default AI Signals to Drawer."
     Assert-True ($bootstrap.settings.autoUpdateDailyTokenBudget -eq 2000000) "Packaged fresh database does not default the daily model budget to 2M tokens."
-    Assert-True ($bootstrap.settings.reasoningEvaluationProfile -eq "luna_high") "Packaged fresh database does not default evaluation to Luna High."
+    $evaluationProfile = if ($SourceCandidate) { "gpt6_luna_high" } else { "luna_high" }
+    Assert-True ($bootstrap.settings.reasoningEvaluationProfile -eq $evaluationProfile) "Packaged fresh database does not default evaluation to Luna High."
 
     $ui = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port/" -TimeoutSec 5
     Assert-True ($ui.StatusCode -eq 200 -and $ui.Content -match "AkuBrowser") "Embedded AkuBrowser UI was not delivered."

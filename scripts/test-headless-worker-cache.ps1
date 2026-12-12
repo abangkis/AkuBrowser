@@ -20,7 +20,7 @@ $shared = Join-Path $source 'workerassets/shared'
 New-Item -ItemType Directory -Path (Split-Path -Parent $shared) -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $sidecarRoot 'internal/collection/workerassets/shared') -Destination $shared -Recurse
 function Invoke-Stage([string] $Name) {
-    $text = & (Join-Path $PSScriptRoot 'stage-capture-worker.ps1') -DestinationDirectory (Join-Path $root $Name) -CacheRoot $cache -ArchivePath $ArchivePath -SourceDirectory $source -QuietVerification
+    $text = & (Join-Path $PSScriptRoot 'stage-capture-worker.ps1') -DestinationDirectory (Join-Path $root $Name) -CacheRoot $cache -ArchivePath $ArchivePath -SourceDirectory $source
     $result = ($text | Out-String) | ConvertFrom-Json
     if ($result.status -ne 'ok') { throw 'Staging failed.' }
     return $result
@@ -40,7 +40,7 @@ $badArchive = Join-Path $root 'untrusted.zip'
 [IO.File]::WriteAllText($badArchive, 'not the official pinned archive')
 $rejected = $false
 try {
-    & (Join-Path $PSScriptRoot 'stage-capture-worker.ps1') -DestinationDirectory (Join-Path $root 'rejected') -CacheRoot $cache -ArchivePath $badArchive -SourceDirectory $source -QuietVerification | Out-Null
+    & (Join-Path $PSScriptRoot 'stage-capture-worker.ps1') -DestinationDirectory (Join-Path $root 'rejected') -CacheRoot $cache -ArchivePath $badArchive -SourceDirectory $source | Out-Null
 } catch {
     if ($_.Exception.Message -notlike '*official distribution SHA-256 differs*') { throw }
     $rejected = $true

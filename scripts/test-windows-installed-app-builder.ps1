@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $ArtifactDirectory,
-    [switch] $QuietVerification
+    [Alias('QuietVerification')] [switch] $SourceCandidate
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,7 +47,7 @@ Assert-True (Test-Path -LiteralPath $ArtifactDirectory -PathType Container) "Art
 $current = Read-Json (Join-Path $ArtifactDirectory "runtime\current.json")
 $installManifest = Read-Json (Join-Path $ArtifactDirectory "install-manifest.json")
 Assert-True ($current.schemaVersion -eq 1) "Active pointer schema is unexpected."
-if ($QuietVerification) {
+if ($SourceCandidate) {
     Assert-True ($installManifest.status -eq "verification-only" -and $installManifest.installerStatus -eq "not-for-installation" -and $installManifest.signedInstaller -eq $false) "Expected a Quiet verification tuple."
 } else {
     Assert-True ([string]$installManifest.status -eq "stable-unsigned" -and [string]$installManifest.installerStatus -eq "release-ready-unsigned" -and $installManifest.signedInstaller -eq $false) "Artifact release trust state is invalid."
@@ -74,15 +74,9 @@ Assert-True ($manifest.bridgeIdentity.runtimeLifecycle -eq "managed" -and $manif
 Assert-True ($manifest.captureWorkerPath -eq "capture-worker") "Missing shared capture runtime."
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'headless-worker'))) "Obsolete worker directory shipped."
 $workerEntry = "workerassets/shared/quiet-worker.mjs"
-$ownsChrome = Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/workerassets/owned/chrome.mjs') -PathType Leaf
-Assert-True ($ownsChrome -eq (-not $QuietVerification)) "Unexpected Chrome owner layout."
-Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/workerassets/native-pilot'))) "Daily sources leaked into the installed package."
-if ($QuietVerification) {
-    Assert-True ($null -eq $manifest.headlessWorkerPath) "Quiet verification tuple advertises a Headless runtime."
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/headless'))) "Legacy worker shipped in Quiet verification tuple."
-} else {
-    Assert-True ($manifest.headlessWorkerPath -eq "capture-worker/headless/worker") "Missing legacy entry directory."
-    Assert-True (Test-Path -LiteralPath (Join-Path $versionRoot 'capture-worker/headless/worker/worker.mjs') -PathType Leaf) "Missing legacy entry."
+Assert-True ($null -eq $manifest.PSObject.Properties['headlessWorkerPath']) "Bundle advertises a legacy Headless runtime."
+foreach ($excluded in @('capture-worker/headless', 'capture-worker/workerassets/owned', 'capture-worker/workerassets/native-pilot')) {
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot $excluded))) "Unexpected capture worker payload: $excluded"
 }
 Assert-True ($manifest.storage.userDataRoot -eq "local-app-data" -and $manifest.storage.browserProfileRoot -eq "local-app-data") "Bundle storage roots are not local-app-data."
 Assert-True ($manifest.health.host -eq "127.0.0.1" -and $manifest.health.path -eq "/api/health" -and $manifest.health.timeoutMs -ge 1000) "Bundle health contract is not bounded loopback health."
@@ -98,6 +92,7 @@ foreach ($required in @(
     "runtime\versions\$($current.version)\c2patool.exe",
     "runtime\versions\$($current.version)\capture-worker\node.exe",
     "runtime\versions\$($current.version)\capture-worker\$workerEntry",
+    "runtime\versions\$($current.version)\capture-worker\workerassets\shared\worker-runtime.mjs",
     "runtime\versions\$($current.version)\capture-worker\node.pin.json",
     "runtime\versions\$($current.version)\capture-worker\LICENSE",
     "runtime\versions\$($current.version)\capture-worker\LICENSE-AkuSidecar",
@@ -150,7 +145,7 @@ Assert-True ([string]$captureWorkerPin.officialDistributionUrl -like "https://no
 Assert-True ([string]$installManifest.provenance.captureWorker.nodeSha256 -eq [string]$captureWorkerPin.nodeSha256 -and [string]$installManifest.provenance.captureWorker.distributionSha256 -eq [string]$captureWorkerPin.distributionSha256) "Install provenance and capture worker pin differ."
 Assert-True ([string]$installManifest.provenance.captureWorker.nodeVersion -eq [string]$captureWorkerPin.nodeVersion -and [string]$installManifest.provenance.captureWorker.officialDistributionUrl -eq [string]$captureWorkerPin.officialDistributionUrl) "Install provenance records a different Node.js distribution."
 Assert-True (@($installManifest.provenance.captureWorker.licenses).Count -eq 2) "Install provenance does not record both Node.js and AkuSidecar worker licenses."
-if ($QuietVerification) {
+if ($SourceCandidate) {
     $init = @{
         id = 1; type = "init"; backend = "browser_quiet_hidden"
         chromeVersion = @{ product = "Fixture" }
