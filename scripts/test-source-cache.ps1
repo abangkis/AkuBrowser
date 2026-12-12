@@ -146,7 +146,7 @@ try {
     Assert-True (Test-Path -LiteralPath $outsideTemp -PathType Container) 'cleanup must preserve an out-of-root directory even when ownership is asserted.'
     Assert-Equal ([IO.File]::ReadAllText($outsideEvidence)) 'preserve this out-of-root directory' 'out-of-root sentinel contents'
 
-    $wrapperNames = @('check.ps1', 'test-windows-runtime-updater.ps1', 'build-windows-preview.ps1', 'build-windows-runtime-installer.ps1', 'build-windows-installed-app.ps1')
+    $wrapperNames = @('check.ps1', 'build-windows-preview.ps1', 'build-windows-installed-app.ps1')
     foreach ($name in $wrapperNames) {
         $path = Join-Path $PSScriptRoot $name
         $tokens = $null
@@ -158,7 +158,6 @@ try {
         Assert-True (-not $source.Contains('.go-cache')) "legacy per-workspace cache path remains in $name."
     }
     Assert-True ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'build-windows-preview.ps1') -Raw).Contains('Complete-AkuOutput -Id $outputOwner -Failed')) 'preview output lifecycle failure guard changed.'
-    Assert-True ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'build-windows-runtime-installer.ps1') -Raw).Contains('Complete-AkuOutput -Id $outputOwner -Failed')) 'runtime installer output lifecycle failure guard changed.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'build-windows-installed-app.ps1') -Raw).Contains('Reset-ArtifactPath $artifactRoot $OutputRoot')) 'installed-app output path guard changed.'
 
     Write-Output 'source build cache PowerShell fixtures: passed'

@@ -24,8 +24,8 @@ func setCurrentApplicationID(applicationID string) error {
 	return nil
 }
 
-func acquireInstance() (func(), error) {
-	name, err := windows.UTF16PtrFromString(mutexName)
+func acquireInstance(nameText string) (func(), error) {
+	name, err := windows.UTF16PtrFromString(nameText)
 	if err != nil {
 		return nil, fmt.Errorf("encode instance mutex name: %w", err)
 	}

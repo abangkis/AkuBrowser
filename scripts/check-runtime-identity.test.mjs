@@ -21,9 +21,6 @@ const fixtureParent = fileURLToPath(new URL("../build/runtime-identity-tests/", 
 const candidatePath = "AkuBrowser/contracts/source-candidate-identity.json";
 const releasePaths = [
   "AkuBrowser/release/release-manifest.json", "AkuBrowser/contracts/bridge-contract-v2.md",
-  ...["native-runtime-ensure-request.json", "native-runtime-invalid-arbitrary-action.json",
-    "native-runtime-v1-ensure-request.json", "native-runtime-ready-response.json",
-    "native-runtime-v1-ready-response.json"].map((name) => `AkuBrowser/contracts/examples/${name}`),
 ];
 
 async function removeFixture(root) {
@@ -57,23 +54,6 @@ async function createFixture() {
     },
   }));
   await writeFile(root, "AkuBrowser/contracts/bridge-contract-v2.md", `runtime revision \`${identity.revision}\`\nbuild id \`${buildID}\``);
-  for (const file of ["native-runtime-ensure-request.json", "native-runtime-invalid-arbitrary-action.json", "native-runtime-v1-ensure-request.json"]) {
-    await writeFile(root, `AkuBrowser/contracts/examples/${file}`, JSON.stringify({ extension: {
-      productVersion: identity.version,
-      runtimeRevision: identity.revision,
-      bridgeContractVersion: identity.contract,
-    } }));
-  }
-  await writeFile(root, "AkuBrowser/contracts/examples/native-runtime-ready-response.json", JSON.stringify({ runtime: {
-    version: identity.version,
-    runtimeRevision: identity.revision,
-    bridgeContractVersion: identity.contract,
-  } }));
-  await writeFile(root, "AkuBrowser/contracts/examples/native-runtime-v1-ready-response.json", JSON.stringify({ runtime: {
-    version: identity.version,
-    runtimeRevision: identity.revision,
-    bridgeContractVersion: identity.contract,
-  } }));
   await writeFile(root, "AkuBridge/package.json", JSON.stringify({ version: identity.version, akuRuntimeRevision: identity.revision }));
   await writeFile(root, "AkuBridge/manifest.json", JSON.stringify({ version: identity.chromeVersion, version_name: identity.version }));
   await writeFile(root, "AkuBridge/bridge-capabilities.js", [
@@ -81,7 +61,6 @@ async function createFixture() {
     `export const FOCUS_POLICY_REVISION = "${identity.focusPolicy}";`,
     `export const BRIDGE_ID = "${identity.bridgeID}";`,
     `export const BRIDGE_CONTRACT_VERSION = "${identity.contract}";`,
-    `export const SIDECAR_BOOTSTRAP_VERSION = "${identity.version}";`,
     "const capability = { buildId: `aku-bridge-${extensionVersion}-${BRIDGE_RUNTIME_REVISION}` };",
   ].join("\n"));
   await writeFile(root, "AkuBridge/content-script.js", `const runtimeRevision = "${identity.revision}";`);
@@ -124,23 +103,6 @@ test("fails before build when Sidecar expects a different Bridge revision", asyn
   await assert.rejects(
     verifyRuntimeIdentity(root),
     /AkuSidecar ExpectedBridgeRevision: found "source-adapters-v89", expected "source-adapters-v106"/,
-  );
-});
-
-test("fails before packaging when Bridge pins a different Sidecar bootstrap version", async (t) => {
-  const root = await createFixture();
-  t.after(() => removeFixture(root));
-  const capabilitiesPath = path.join(root, "AkuBridge", "bridge-capabilities.js");
-  const capabilities = await fs.readFile(capabilitiesPath, "utf8");
-  await fs.writeFile(
-    capabilitiesPath,
-    capabilities.replace('SIDECAR_BOOTSTRAP_VERSION = "0.9.0"', 'SIDECAR_BOOTSTRAP_VERSION = "0.9.1"'),
-    "utf8",
-  );
-
-  await assert.rejects(
-    verifyRuntimeIdentity(root),
-    /AkuBridge Sidecar bootstrap version: found "0.9.1", expected "0.9.0"/,
   );
 });
 
@@ -250,7 +212,6 @@ for (const [name, file, from, to, label] of [
   ["build ID", "AkuSidecar/internal/engine/reload_actions.go", "source-adapters-v118", "source-adapters-v119", "AkuSidecar ExpectedBridgeBuildID"],
   ["Bridge focus", "AkuBridge/bridge-capabilities.js", identity.focusPolicy, "mutable-focus-v1", "AkuBridge focus policy"],
   ["Sidecar focus", "AkuSidecar/internal/engine/reload_actions.go", identity.focusPolicy, "mutable-focus-v1", "AkuSidecar focus policy"],
-  ["bootstrap", "AkuBridge/bridge-capabilities.js", 'SIDECAR_BOOTSTRAP_VERSION = "0.9.0"', 'SIDECAR_BOOTSTRAP_VERSION = "0.9.1"', "AkuBridge Sidecar bootstrap version"],
   ["contract", "AkuSidecar/internal/domain/types.go", identity.contract, "aku-browser.bridge.v3", "AkuSidecar Bridge contract"],
   ["Bridge ID", "AkuSidecar/internal/engine/engine.go", identity.bridgeID, "foreign-bridge", "AkuSidecar ExpectedBridgeID"],
   ["stale Bridge README", "AkuBridge/README.md", "source-adapters-v118", "source-adapters-v117", "AkuBridge README"],
@@ -266,6 +227,19 @@ for (const [name, file, from, to, label] of [
     });
   });
 }
+
+test("candidate mode checks the release Sidecar without host examples", async (t) => {
+  const { root } = await candidateFixture(t);
+  const file = releasePaths[0];
+  const release = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
+  release.components.akuSidecar.runtimeRevision = "source-adapters-v999";
+  await writeFile(root, file, JSON.stringify(release));
+  await assert.rejects(verifyRuntimeIdentity(root, { sourceCandidate: true }), /Release Sidecar runtime revision/);
+  release.components.akuSidecar.runtimeRevision = release.components.akuBridge.runtimeRevision;
+  delete release.components.akuSidecar.version;
+  await writeFile(root, file, JSON.stringify(release));
+  await assert.rejects(verifyRuntimeIdentity(root, { sourceCandidate: true }), /Invalid release Sidecar version/);
+});
 
 for (const file of releasePaths.filter((file) => !file.endsWith("release-manifest.json"))) {
   test(`candidate mode still rejects a changed historical reference: ${path.basename(file)}`, async (t) => {

@@ -124,17 +124,10 @@ export async function verifyRuntimeIdentity(workspaceRoot, options = {}) {
   const capabilityRevision = capture(bridgeCapabilities, /BRIDGE_RUNTIME_REVISION\s*=\s*"([^"]+)"/, "AkuBridge capability revision", mismatches);
   const capabilityContract = capture(bridgeCapabilities, /BRIDGE_CONTRACT_VERSION\s*=\s*"([^"]+)"/, "AkuBridge capability contract", mismatches);
   const capabilityBridgeID = capture(bridgeCapabilities, /BRIDGE_ID\s*=\s*"([^"]+)"/, "AkuBridge capability ID", mismatches);
-  const sidecarBootstrapVersion = capture(
-    bridgeCapabilities,
-    /SIDECAR_BOOTSTRAP_VERSION\s*=\s*"([^"]+)"/,
-    "AkuBridge Sidecar bootstrap version",
-    mismatches,
-  );
   compare("AkuBridge capability revision", capabilityRevision, canonical.runtimeRevision, mismatches);
   compare("AkuBridge focus policy", capture(bridgeCapabilities, /FOCUS_POLICY_REVISION\s*=\s*"([^"]+)"/, "AkuBridge focus policy", mismatches), canonical.focusPolicyRevision, mismatches);
   compare("AkuSidecar focus policy", capture(sidecarReloadActions, /ExpectedBridgeFocusPolicyRevision\s*=\s*"([^"]+)"/, "AkuSidecar focus policy", mismatches), canonical.focusPolicyRevision, mismatches);
   compare("AkuBridge capability contract", capabilityContract, canonical.contractVersion, mismatches);
-  compare("AkuBridge Sidecar bootstrap version", sidecarBootstrapVersion, canonical.sidecarVersion, mismatches);
   requireText(
     "AkuBridge capability build ID",
     bridgeCapabilities,
@@ -185,29 +178,15 @@ export async function verifyRuntimeIdentity(workspaceRoot, options = {}) {
     mismatches,
   );
 
-  // The retained release contract and examples keep their release authority in
-  // both modes. Candidate success never requalifies a historical release tuple.
+  // The historical release must stay internally consistent even in candidate mode.
+  compare("Release Sidecar runtime revision", releaseCanonical.sidecarRuntimeRevision, releaseCanonical.runtimeRevision, mismatches);
+  if (!/^\d+\.\d+\.\d+$/.test(releaseCanonical.sidecarVersion)) {
+    mismatches.push("Invalid release Sidecar version");
+  }
   requireText("AkuBrowser Bridge contract", bridgeContract, `runtime revision \`${releaseCanonical.runtimeRevision}\``, mismatches);
   requireText("AkuBrowser Bridge contract", bridgeContract, `build id \`${releaseCanonical.buildId}\``, mismatches);
   requireText("AkuBridge README", bridgeReadme, `runtime **\`${canonical.runtimeRevision}\`**`, mismatches);
   requireText("AkuSidecar README", sidecarReadme, `AkuBridge \`${canonical.productVersion}\` / \`${canonical.runtimeRevision}\``, mismatches);
-
-  for (const file of [
-    "native-runtime-ensure-request.json",
-    "native-runtime-invalid-arbitrary-action.json",
-    "native-runtime-v1-ensure-request.json",
-  ]) {
-    const example = (await readJson(path.join(browserRoot, "contracts", "examples", file))).extension;
-    compare(`${file} product version`, example.productVersion, releaseCanonical.productVersion, mismatches);
-    compare(`${file} runtime revision`, example.runtimeRevision, releaseCanonical.runtimeRevision, mismatches);
-    compare(`${file} Bridge contract`, example.bridgeContractVersion, releaseCanonical.contractVersion, mismatches);
-  }
-  for (const file of ["native-runtime-ready-response.json", "native-runtime-v1-ready-response.json"]) {
-    const runtime = (await readJson(path.join(browserRoot, "contracts", "examples", file))).runtime;
-    compare(`${file} Sidecar version`, runtime.version, releaseCanonical.sidecarVersion, mismatches);
-    compare(`${file} Sidecar runtime revision`, runtime.runtimeRevision, releaseCanonical.sidecarRuntimeRevision, mismatches);
-    compare(`${file} Bridge contract`, runtime.bridgeContractVersion, releaseCanonical.contractVersion, mismatches);
-  }
 
   if (mismatches.length > 0) {
     throw new Error([

@@ -85,12 +85,19 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err := os.MkdirAll(paths.BrowserProfile, 0o700); err != nil {
 		return fmt.Errorf("create browser profile directory: %w", err)
 	}
-	release, err := acquireInstance()
+	return runInstalled(ctx, tuple, paths, options.LegacySingleProcess, mutexName, prepareInstalledDatabase, runSidecar)
+}
+
+// Hold the same instance lock across database preflight and the entire Sidecar lifetime.
+func runInstalled(ctx context.Context, tuple Tuple, paths LaunchPaths, legacy bool, lockName string,
+	prepare func(context.Context, Tuple, LaunchPaths) (bool, error),
+	start func(context.Context, Tuple, LaunchPaths, bool) error) error {
+	release, err := acquireInstance(lockName)
 	if err != nil {
 		return err
 	}
 	defer release()
-	proceed, err := prepareInstalledDatabase(ctx, tuple, paths)
+	proceed, err := prepare(ctx, tuple, paths)
 	if err != nil {
 		logPath, logErr := writeDatabaseDiagnostic(paths.DataDirectory, err)
 		showDatabasePreflightError(err, logPath, logErr)
@@ -99,7 +106,7 @@ func Run(ctx context.Context, options RunOptions) error {
 	if !proceed {
 		return nil
 	}
-	return runSidecar(ctx, tuple, paths, options.LegacySingleProcess)
+	return start(ctx, tuple, paths, legacy)
 }
 
 func runSidecar(ctx context.Context, tuple Tuple, paths LaunchPaths, legacySingleProcess bool) error {

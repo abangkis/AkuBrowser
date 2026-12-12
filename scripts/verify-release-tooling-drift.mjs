@@ -38,16 +38,12 @@ try {
 
 const exactToolingFiles = new Set([
   "scripts/build-macos-preview.sh",
-  "scripts/build-macos-3b-acceptance-kit.sh",
-  "scripts/build-macos-runtime-installer.sh",
   "scripts/run-windows-stable-gate.ps1",
   "scripts/test-macos-preview.sh",
-  "scripts/test-macos-runtime-installer.sh",
-  "scripts/test-windows-runtime-updater.ps1",
   "scripts/verify-release-tooling-drift.mjs",
 ]);
 const isAllowed = (file) => file === "README.md" || file.startsWith("docs/") ||
-  file.startsWith("installer/windows/cmd/sign-update-manifest/") || exactToolingFiles.has(file);
+  exactToolingFiles.has(file);
 
 const changedFiles = releaseSourceSha === toolingSha
   ? []

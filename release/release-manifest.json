@@ -58,46 +58,7 @@
     "akuSidecar": {
         "version": "0.9.0",
       "runtime": "go",
-      "runtimeRevision": "source-adapters-v116",
-      "update": {
-        "minHostVersion": "0.7.9",
-        "bridgeCompatibility": {
-          "protocol": "aku-browser.bridge",
-          "minVersion": 2,
-          "maxVersion": 2,
-          "requiredCapabilities": [
-            "probe_readiness",
-            "probe_freshness",
-            "recover_source_freshness",
-            "collect_visible",
-            "dispatch_background_commands",
-            "detect_pending_content",
-            "report_adapter_health",
-            "report_capture_quality",
-            "acquire_missing_media",
-            "recapture_missing_media",
-            "cache_passive_media_evidence",
-            "lookup_passive_media_evidence",
-            "observe_response_media_evidence",
-            "extract_source_semantics",
-            "report_frontier",
-            "manage_source_tab_lifecycle",
-            "manage_capture_window",
-            "release_capture_surface",
-            "preserve_working_tab",
-            "report_source_events",
-            "reload_self",
-            "authority.read_only_bounded",
-            "capture.bounded"
-          ]
-        },
-        "databaseCompatibility": {
-          "minSchemaVersion": 7,
-          "maxSchemaVersion": 10,
-          "rollbackSafe": false
-        },
-        "urgency": "routine"
-      }
+      "runtimeRevision": "source-adapters-v116"
     },
     "akuBridge": {
       "version": "0.9.2",

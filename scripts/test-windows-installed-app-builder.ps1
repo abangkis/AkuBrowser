@@ -37,6 +37,9 @@ function Assert-PortableRelativePath([string] $Path) {
 
 function Assert-NoReparsePoints([string] $Root) {
     foreach ($entry in @(Get-ChildItem -LiteralPath $Root -Recurse -Force)) {
+        if ($entry.Name -match '^(com\.akubrowser\.runtime\.json|AkuBrowserRuntime(Host|Maintenance|Setup)\.exe)$') {
+            throw "Retired Store runtime found in installed-app artifact: $($entry.Name)"
+        }
         if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Artifact contains a reparse point: $($entry.FullName)"
         }
@@ -70,6 +73,10 @@ Assert-True ([string]$installManifest.bridgeIdentity.profile -eq "production-app
 Assert-True ([int]$installManifest.database.currentSchemaVersion -gt 0 -and [string]$installManifest.database.rollbackStatus -eq "not-implemented") "Install provenance claims an invalid database contract."
 
 $versionRoot = Join-Path $ArtifactDirectory (Join-Path "runtime\versions" ([string]$current.version))
+$captureManifest = Read-Json (Join-Path $versionRoot "AkuBridge\manifest.json")
+Assert-True (@($captureManifest.permissions + $captureManifest.optional_permissions) -notcontains "nativeMessaging") "Internal AkuBridge must not request native messaging."
+$readerManifest = Read-Json (Join-Path $versionRoot "ui-reader-broker\manifest.json")
+Assert-True ($readerManifest.permissions -contains "nativeMessaging") "Reader broker requires its dedicated native messaging channel."
 $readerHost = Read-Json (Join-Path $versionRoot "com.akubrowser.reader_activation.json")
 Assert-True ($readerHost.name -eq "com.akubrowser.reader_activation" -and $readerHost.type -eq "stdio" -and $readerHost.path -eq "aku-reader-broker.exe") "Reader host must resolve only the bundled sibling helper."
 Assert-True (@($readerHost.allowed_origins).Count -eq 1 -and $readerHost.allowed_origins[0] -eq "chrome-extension://dlibmmlopdahibfniinemhnghlifiple/") "Reader host must allow only the isolated UI extension."
