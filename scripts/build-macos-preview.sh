@@ -142,13 +142,7 @@ const bridgeIdentity = bridgeIdentityRegistry.profiles?.[bridgeIdentityProfile];
 if (!bridgeIdentityProfile || !bridgeIdentity) fail("the release manifest must select an existing Bridge identity profile");
 if (bridgeIdentity.distribution !== "offline-bundle") fail("the macOS portable release must use an offline Bridge identity");
 if (!/^[a-p]{32}$/.test(bridgeIdentity.extensionId ?? "")) {
-  fail("the production Bridge identity must declare an exact Chrome Web Store extension ID");
-}
-if (Object.hasOwn(release.distribution?.chromeStore ?? {}, "extensionId")) {
-  fail("the release manifest must not duplicate the Bridge extension ID");
-}
-if (Object.hasOwn(release.distribution?.chromeStore ?? {}, "extensionOrigin")) {
-  fail("the release manifest must not duplicate the Bridge extension origin");
+  fail("the offline Bridge identity must declare an exact extension ID");
 }
 const macos = release.distribution?.macos;
 if (macos?.format !== "portable-zip") fail("macOS distribution format must be portable-zip");

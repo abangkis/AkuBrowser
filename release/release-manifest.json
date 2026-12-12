@@ -23,48 +23,6 @@
       "launcher": "Start-AkuBrowser.command",
       "dataDirectory": "~/Library/Application Support/AkuBrowser/data"
     },
-    "chromeStore": {
-      "status": "frozen-historical",
-      "extensionDistribution": "chrome-web-store",
-      "bridgeIdentityProfile": "production-store",
-      "nativeRuntimeInstallers": {
-        "windows-x64": {
-          "status": "stable-unsigned",
-          "format": "unsigned-user-scoped-exe",
-          "trustState": "unsigned",
-          "stableAsset": "AkuBrowserRuntimeSetup.exe",
-          "updateManifest": "AkuSidecarUpdate.json",
-          "legacyUpdateManifestV1": "AkuBrowserRuntimeUpdate.json",
-          "hostRegistration": "HKCU",
-          "dataDirectory": "%LOCALAPPDATA%\\AkuBrowser\\data"
-        },
-        "macos-universal": {
-          "status": "stable-unsigned",
-          "format": "unsigned-user-scoped-pkg",
-          "trustState": "unsigned",
-          "stableAsset": "AkuBrowserRuntimeSetup.pkg",
-          "updateManifest": "AkuSidecarUpdate-macos-universal.json",
-          "legacyUpdateManifestV1": "AkuBrowserRuntimeUpdate-macos-universal.json",
-          "hostRegistration": "~/Library/Application Support/Google/Chrome/NativeMessagingHosts",
-          "dataDirectory": "~/Library/Application Support/AkuBrowser/data"
-        },
-        "linux-x64": {
-          "status": "planned-0.7.10",
-          "format": "deb-with-portable-tar-fallback"
-        },
-        "linux-arm64": {
-          "status": "planned-0.7.10",
-          "format": "deb-with-portable-tar-fallback"
-        }
-      },
-      "nativeHost": {
-        "name": "com.akubrowser.runtime",
-        "role": "internal-update-and-launch-helper",
-        "version": "0.9.0",
-        "protocolVersion": 2,
-        "minimumProtocolVersion": 1
-      }
-    },
     "offlineBundle": {
       "extensionDistribution": "unpacked-offline",
       "bridgeIdentityProfile": "production-offline",
@@ -92,7 +50,7 @@
       "http://localhost:11122"
     ],
     "akuBridgeInstallation": {
-      "store": "chrome-web-store",
+      "installedApp": "bundled-internal",
       "offline": "load-unpacked-from-bundle"
     }
   },
@@ -188,7 +146,7 @@
       "AkuBrowserSetup-0.9.0-windows-x64.exe"
     ],
     "internalHelpers": [
-      "Native Messaging Host for AkuSidecar launch and update handoff"
+      "AkuBrowser UI Reader Broker for explicit article activation"
     ],
     "includes": [
       "AkuBrowserLauncher",
@@ -202,7 +160,6 @@
     "excludes": [
       "AkuSupervisor",
       "AkuSupervisorConformance",
-      "Chrome Web Store distribution",
       "macOS and Linux installers"
     ]
   },

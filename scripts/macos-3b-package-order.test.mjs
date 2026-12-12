@@ -154,7 +154,7 @@ test('Step 3B projection failure cleans owned staging without touching source or
   const f = fixture(t, { invalidProfile: true });
   if (!f) return;
   assert.equal(f.result.status, 1, f.result.stderr);
-  assert.match(f.result.stderr, /unsupported or missing Bridge identity profile/);
+  assert.match(f.result.stderr, /missing Bridge identity profile: acceptance/);
   assert.equal(f.trace[0], 'verify');
   assert.match(f.trace[1], /^project\|.*\|1\|1$/);
   assert.equal(f.trace.length, 2);

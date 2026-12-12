@@ -19,14 +19,6 @@
       "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz87vNJm9cMJAHmxVK2k4olrYyvmEGPJP2lpEALo9dy4dkZedjbtBRhbTZ9eAKJXjPDXOCmGfYnheTT069u63W+R4EJY0xmLzEmD3xRJAepC4EmDeu6e/4b9HkEobb/pBsZE7RfyLpAsPs6W8EKCu1kdUG6tkaWMSgcVAaixqeLBmO2WQUalgFk43rgUL71TYox7/Z6CvJ+bax9rV3AGgv4DX9VXFz0zW9Otap6Jd3FDYXzrSTi9NG97YYZdA7Z66y8vITmRvGkwHod+6GMDsF/OpjvK+r2kG/WY+bz5VdsFuifya0TaYja6Ef1A/0dZFh5BDcuZ2G6yes7ejoaNm3wIDAQAB",
       "identitySource": "config/bridge-identities.json#profiles.acceptance.publicKey"
     },
-    "production-store": {
-      "environment": "production",
-      "distribution": "chrome-web-store",
-      "runtimeLifecycle": "managed",
-      "runtimeAcquisition": "release",
-      "extensionId": "phkaipecbhpgopggbfpcejgngbhddnkk",
-      "identitySource": "chrome-web-store"
-    },
     "production-offline": {
       "environment": "production",
       "distribution": "offline-bundle",

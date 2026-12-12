@@ -57,7 +57,6 @@ release_version="$(node --input-type=module -e 'import fs from "node:fs"; consol
 sidecar_version="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).components.akuSidecar.version)' "$release_manifest")"
 bridge_version="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).components.akuBridge.version)' "$release_manifest")"
 acceptance_id="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).profiles.acceptance.extensionId)' "$identity_registry")"
-production_id="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).profiles["production-store"].extensionId)' "$identity_registry")"
 
 final_receipt="$(node --input-type=module - "$final_kit_manifest" "$final_kit" "$release_version" "$sidecar_version" <<'NODE'
 import crypto from "node:crypto";
@@ -235,10 +234,10 @@ cp "$installer_stage/$installer_name.sha256" "$acceptance_root/$installer_name.s
 
 cp "$browser_root/docs/macos-clean-machine-3b.md" "$acceptance_root/STEP-3B-CHECKLIST.md"
 
-node --input-type=module - "$acceptance_root/README.md" "$release_version" "$unpacked_name" "$installer_name" "$acceptance_id" "$production_id" <<'NODE'
+node --input-type=module - "$acceptance_root/README.md" "$release_version" "$unpacked_name" "$installer_name" "$acceptance_id" <<'NODE'
 import fs from "node:fs";
-const [destination, releaseVersion, unpackedName, installerName, acceptanceId, productionId] = process.argv.slice(2);
-fs.writeFileSync(destination, `# macOS Step 3B acceptance kit ${releaseVersion}\n\nThis entire folder is local test input/evidence only. Never upload it to GitHub or the Chrome Web Store.\n\n1. In Chrome, disable any production AkuBrowser extension and Load unpacked from \`${unpackedName}/\`.\n2. Verify acceptance extension ID \`${acceptanceId}\`.\n3. Run \`${installerName}\`; it is universal, unsigned, and bound to that acceptance ID.\n4. Return to Setup and run Check runtime, Check Codex, source consent/login, and one full Update now.\n5. Complete every item in \`STEP-3B-CHECKLIST.md\`.\n\nThe Store production ID is \`${productionId}\` and must not be enabled during this acceptance test. The finalized Windows-signed manifest hashes are recorded in \`../acceptance-kit.json\`; signed production files remain in the separate finalized release kit.\n`);
+const [destination, releaseVersion, unpackedName, installerName, acceptanceId] = process.argv.slice(2);
+fs.writeFileSync(destination, `# macOS Step 3B acceptance kit ${releaseVersion}\n\nThis entire folder is local test input/evidence only. Never upload it to GitHub or the Chrome Web Store.\n\n1. In Chrome, disable any production AkuBrowser extension and Load unpacked from \`${unpackedName}/\`.\n2. Verify acceptance extension ID \`${acceptanceId}\`.\n3. Run \`${installerName}\`; it is universal, unsigned, and bound to that acceptance ID.\n4. Return to Setup and run Check runtime, Check Codex, source consent/login, and one full Update now.\n5. Complete every item in \`STEP-3B-CHECKLIST.md\`.\n\nThe finalized Windows-signed manifest hashes are recorded in \`../acceptance-kit.json\`; signed production files remain in the separate finalized release kit.\n`);
 NODE
 
 node --input-type=module - "$building_root/acceptance-kit.json" "$acceptance_root" "$final_kit_manifest" "$final_receipt" "$package_fingerprint_json" "$release_version" "$sidecar_version" "$bridge_version" "$acceptance_id" "$allow_dirty" "$current_browser_sha" "$tooling_drift_json" <<'NODE'

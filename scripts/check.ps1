@@ -13,7 +13,6 @@ $browserRoot = Split-Path -Parent $PSScriptRoot
 $workspaceRoot = Split-Path -Parent $browserRoot
 $bridgeRoot = Join-Path $workspaceRoot "AkuBridge"
 $sidecarRoot = Join-Path $workspaceRoot "AkuSidecar"
-$installerRoot = Join-Path $browserRoot "installer\windows"
 $launcherRoot = Join-Path $browserRoot "launcher"
 
 function Read-Json([string]$Path) {
@@ -26,21 +25,19 @@ function Assert-True([bool]$Condition, [string]$Message) {
 
 & node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") $workspaceRoot
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract check failed." }
-& node --test --test-isolation=none (Join-Path $PSScriptRoot "check-runtime-identity.test.mjs")
+& node --test --test-isolation=none (Join-Path $PSScriptRoot "check-runtime-identity.test.mjs") (Join-Path $PSScriptRoot "bridge-identity.test.mjs")
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract tests failed." }
 
 $bridgePackage = Read-Json (Join-Path $bridgeRoot "package.json")
 $bridgeManifest = Read-Json (Join-Path $bridgeRoot "manifest.json")
 $releaseManifest = Read-Json (Join-Path $browserRoot "release\release-manifest.json")
 $bridgeIdentityRegistryPath = Join-Path $browserRoot "config\bridge-identities.json"
-& node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath | Out-Null
+& node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath (Join-Path $browserRoot "release\release-manifest.json") | Out-Null
 Assert-True ($LASTEXITCODE -eq 0) "Bridge identity registry validation failed."
-$lifecycleAcceptance = Read-Json (Join-Path $browserRoot "acceptance\windows-runtime-lifecycle.json")
 $sidecarConfig = Read-Json (Join-Path $sidecarRoot "config\sidecar.json")
 $domain = Get-Content -LiteralPath (Join-Path $sidecarRoot "internal\domain\types.go") -Raw
 $sidecarSchema = Get-Content -LiteralPath (Join-Path $sidecarRoot "internal\store\schema.go") -Raw
 $bridgeCapabilities = Get-Content -LiteralPath (Join-Path $bridgeRoot "bridge-capabilities.js") -Raw
-$nativeHostManifestSource = Get-Content -LiteralPath (Join-Path $bridgeRoot "native-host\update_manifest.go") -Raw
 $sourceCatalog = Get-Content -LiteralPath (Join-Path $bridgeRoot "source-catalog.js") -Raw
 $responseEvidenceAdapter = Get-Content -LiteralPath (Join-Path $bridgeRoot "x-response-evidence-adapter.js") -Raw
 $windowsPreviewTest = Get-Content -LiteralPath (Join-Path $browserRoot "scripts\test-windows-preview.ps1") -Raw
@@ -53,23 +50,6 @@ Assert-True ((($capturePackagingTest | Out-String) | ConvertFrom-Json).status -e
 
 Assert-True ($releaseManifest.version -eq "0.9.0") "AkuBrowser release line is unexpected; advance it only after closing the v0.9.0 RC series."
 Assert-True ($releaseManifest.channel -eq "stable") "AkuBrowser release manifest must declare the stable channel for the stable candidate."
-Assert-True ($lifecycleAcceptance.version -eq $releaseManifest.version) "Lifecycle acceptance version drifted from the release manifest."
-$expectedLifecycleScenarios = @(
-    "first_install",
-    "chrome_restart",
-    "pc_restart",
-    "sidecar_recovery",
-    "extension_update",
-    "incompatible_tuple",
-    "interrupted_staging",
-    "failed_candidate_rollback",
-    "runtime_repair",
-    "uninstall_reinstall"
-)
-Assert-True ($lifecycleAcceptance.scenarios.Count -eq $expectedLifecycleScenarios.Count) "Lifecycle acceptance scenario count is unexpected."
-foreach ($scenario in $expectedLifecycleScenarios) {
-    Assert-True ($lifecycleAcceptance.scenarios.id -contains $scenario) "Lifecycle acceptance is missing $scenario."
-}
 Assert-True ($releaseManifest.distribution.authorityRepository -eq "AkuBrowser") "AkuBrowser must remain the distribution authority."
 Assert-True ($releaseManifest.distribution.windows.format -eq "installed-app-installer") "Windows stable distribution must be one installed-app installer."
 Assert-True ($releaseManifest.distribution.windows.installer -eq "AkuBrowserSetup-$($releaseManifest.version)-windows-x64.exe" -and $releaseManifest.distribution.windows.trustState -eq "stable-unsigned") "Windows stable installer identity is unexpected."
@@ -85,7 +65,6 @@ Assert-True (Test-Path -LiteralPath (Join-Path $browserRoot "scripts\build-windo
 Assert-True (Test-Path -LiteralPath (Join-Path $browserRoot "scripts\test-windows-installed-app-installer.ps1") -PathType Leaf) "Installed-app installer acceptance script is missing."
 Assert-True ($sidecarSchema -match ('const SchemaVersion = ' + [regex]::Escape([string]$releaseManifest.distribution.installedApp.database.currentSchemaVersion) + '(?:\r?\n|$)')) "Installed-app database schema drifted from AkuSidecar."
 Assert-True ($releaseManifest.distribution.installedApp.database.rollbackStatus -eq "not-implemented") "Installed-app builder must not claim database rollback before tuple rollback exists."
-Assert-True ($releaseManifest.distribution.chromeStore.status -eq "frozen-historical") "Chrome Web Store distribution must remain historical."
 Assert-True ($releaseManifest.distribution.macos.status -eq "deferred-after-$($releaseManifest.version)") "macOS distribution must remain deferred after the current release line."
 Assert-True ($bridgePackage.version -eq $bridgeManifest.version_name) "AkuBridge package and manifest version name differ."
 Assert-True ($bridgePackage.version -eq $releaseManifest.components.akuBridge.version) "AkuBridge product version drifted from the release manifest."
@@ -125,8 +104,6 @@ Assert-True (-not (Test-Path -LiteralPath (Join-Path $sidecarRoot "package.json"
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $browserRoot "package.json"))) "AkuBrowser must not contain a Node package."
 Assert-True ($domain -match ('ApplicationVersion\s*=\s*"' + [regex]::Escape([string]$releaseManifest.version) + '"')) "AkuSidecar version boundary differs from the AkuBrowser release line."
 Assert-True ($releaseManifest.components.akuSidecar.version -eq $releaseManifest.version) "AkuSidecar release manifest version differs from the AkuBrowser release line."
-Assert-True ($releaseManifest.distribution.chromeStore.nativeHost.version -eq $releaseManifest.version) "Native host manifest version differs from the AkuBrowser release line."
-Assert-True ($nativeHostManifestSource -match ('runtimeHostVersion\s*=\s*"' + [regex]::Escape([string]$releaseManifest.version) + '"')) "AkuBridge native host source version differs from the AkuBrowser release line."
 Assert-True ($releaseManifest.components.chromium.version -eq "152.0.7977.54" -and $releaseManifest.components.chromium.executableSha256 -eq "b0123437c55a3893e8988328f576ffcbe68cee7743d3653ffe865c73633b1ef4") "Pinned Chromium identity is unexpected."
 Assert-True ($releaseManifest.components.c2paTool.version -eq "0.26.60") "Pinned c2patool version is unexpected."
 Assert-True ($releaseManifest.components.c2paTool.sha256 -eq "90cbcebe30250f8e8c53416d32ed86065dc04a23be86e4a2337f5cd1badfa0b7") "Pinned c2patool SHA-256 is unexpected."
@@ -181,13 +158,6 @@ Push-Location $bridgeRoot
 try {
     & npm run check
     if ($LASTEXITCODE -ne 0) { throw "AkuBridge checks failed." }
-}
-finally { Pop-Location }
-
-Push-Location $installerRoot
-try {
-    & go test -count=1 ./...
-    if ($LASTEXITCODE -ne 0) { throw "AkuBrowser Windows installer tests failed." }
 }
 finally { Pop-Location }
 

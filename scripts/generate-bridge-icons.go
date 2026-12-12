@@ -30,20 +30,14 @@ func main() {
 	}
 	workspaceRoot := filepath.Dir(browserRoot)
 	bridgeIcons := filepath.Join(workspaceRoot, "AkuBridge", "icons")
-	storeAssets := filepath.Join(browserRoot, "store", "assets")
-	for _, directory := range []string{bridgeIcons, storeAssets} {
-		if err := os.MkdirAll(directory, 0o755); err != nil {
-			panic(err)
-		}
+	if err := os.MkdirAll(bridgeIcons, 0o755); err != nil {
+		panic(err)
 	}
 	for _, size := range []int{16, 32, 48, 128} {
 		target := filepath.Join(bridgeIcons, fmt.Sprintf("icon-%d.png", size))
 		if err := writePNG(target, renderIcon(size)); err != nil {
 			panic(err)
 		}
-	}
-	if err := writePNG(filepath.Join(storeAssets, "store-icon-128.png"), renderIcon(128)); err != nil {
-		panic(err)
 	}
 }
 

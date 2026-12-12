@@ -162,7 +162,7 @@ if ($SourceCandidate) {
 }
 & node (Join-Path $PSScriptRoot "check-runtime-identity.mjs") @identityArgs | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Runtime identity contract check failed before installed-app build." }
-& node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath | Out-Null
+& node (Join-Path $PSScriptRoot "validate-bridge-identity-registry.mjs") $bridgeIdentityRegistryPath $releaseManifestPath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Bridge identity registry validation failed." }
 
 $identityProperty = $registry.profiles.PSObject.Properties["production-app"]

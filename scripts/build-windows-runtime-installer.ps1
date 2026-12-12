@@ -16,6 +16,10 @@ param(
     [switch] $AllowDirty
 )
 
+if (!$BridgeIdentityProfile -or $BridgeIdentityProfile -eq "production-store") {
+    throw "The companion runtime release is retired. Use build-windows-installed-app.ps1 for Windows."
+}
+
 . (Join-Path $PSScriptRoot 'source-cache.ps1')
 $sourceBuildRepository = Split-Path -Parent $PSScriptRoot
 $sourceBuildEnvironment = $null

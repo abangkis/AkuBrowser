@@ -43,6 +43,11 @@ Assert-True ($plan.status -eq "verified" -and $plan.trustState -eq "unsigned" -a
 if (-not [string]::IsNullOrWhiteSpace($InstallerPath)) {
     $InstallerPath = [IO.Path]::GetFullPath($InstallerPath)
     Assert-True (Test-Path -LiteralPath $InstallerPath -PathType Leaf) "Compiled installer was not found: $InstallerPath"
+    $name = [IO.Path]::GetFileName($InstallerPath)
+    Assert-True ($name -ceq "AkuBrowserSetup-$($plan.version)-windows-x64.exe") "Installer file name does not match the verified version."
+    $checksum = (Get-Content -LiteralPath "$InstallerPath.sha256" -Raw).TrimEnd()
+    $digest = (Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-True ($checksum -ceq "$digest  $name") "Installer checksum or file name mismatch."
     $bytes = [IO.File]::ReadAllBytes($InstallerPath)
     Assert-True ($bytes.Length -gt 1024 -and $bytes[0] -eq 0x4d -and $bytes[1] -eq 0x5a) "Compiled installer is not a bounded Windows PE artifact."
 }

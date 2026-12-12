@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = "",
-    [string]$BridgeIdentityProfile = "acceptance",
+    [ValidateSet("acceptance", IgnoreCase = $false)][string]$BridgeIdentityProfile = "acceptance",
     [switch]$SkipChecks,
     [switch]$AllowDirty
 )
@@ -14,7 +14,7 @@ $registryPath = Join-Path $browserRoot "config\bridge-identities.json"
 $manifestPath = Join-Path $bridgeRoot "manifest.json"
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
-    $OutputDirectory = Join-Path $browserRoot "artifacts\stable-candidate\prestore-windows"
+    $OutputDirectory = Join-Path $browserRoot "artifacts\stable-candidate\acceptance-windows"
 }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $OutputDirectory.StartsWith($browserRoot, [StringComparison]::OrdinalIgnoreCase)) {
@@ -29,7 +29,7 @@ if (-not $SkipChecks) {
 
 $dirty = -not [string]::IsNullOrWhiteSpace((git -C $bridgeRoot status --porcelain))
 if ($dirty -and -not $AllowDirty) {
-    throw "AkuBridge must be clean. Commit the pinned identity before building the frozen pre-Store package."
+    throw "AkuBridge must be clean. Commit the pinned identity before building the frozen acceptance package."
 }
 
 $verificationJson = node (Join-Path $bridgeRoot "scripts\verify-extension-package.mjs")
@@ -38,13 +38,13 @@ $verification = $verificationJson | ConvertFrom-Json
 
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $stagingRoot = Join-Path $OutputDirectory "bridge-staging"
-$zipPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-prestore-unpacked.zip"
-$receiptPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-prestore-unpacked.receipt.json"
+$zipPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-acceptance-unpacked.zip"
+$receiptPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-acceptance-unpacked.receipt.json"
 . (Join-Path $PSScriptRoot "output-lifecycle.ps1")
-$outputOwnership = Start-AkuOutput -Family "prestore-bridge-package" -Paths @($zipPath, "$zipPath.sha256", $receiptPath) -ReserveBytes 16777216
+$outputOwnership = Start-AkuOutput -Family "acceptance-bridge-package" -Paths @($zipPath, "$zipPath.sha256", $receiptPath) -ReserveBytes 16777216
 $stagingOwnership = $null
 try {
-$stagingOwnership = Start-AkuOutput -Family "prestore-bridge-staging" -Paths @($stagingRoot) -ReserveBytes 16777216
+$stagingOwnership = Start-AkuOutput -Family "acceptance-bridge-staging" -Paths @($stagingRoot) -ReserveBytes 16777216
 if (Test-Path -LiteralPath $stagingRoot) {
     $resolved = (Resolve-Path -LiteralPath $stagingRoot).Path
     if (-not $resolved.StartsWith($OutputDirectory, [StringComparison]::OrdinalIgnoreCase)) {
@@ -68,16 +68,16 @@ $identityJson = node (Join-Path $PSScriptRoot "bridge-extension-identity.mjs") $
 if ($LASTEXITCODE -ne 0) { throw "Bridge acceptance identity validation failed." }
 $identity = ($identityJson | Out-String) | ConvertFrom-Json
 if ($identity.distribution -ne "unpacked" -or $identity.derivedExtensionId -ne $identity.extensionId) {
-    throw "The pre-Store package requires a manifest-key-pinned acceptance identity."
+    throw "The acceptance package requires a manifest-key-pinned acceptance identity."
 }
 
 $packageVerificationJson = node (Join-Path $PSScriptRoot "fingerprint-extension-directory.mjs") $stagingRoot
-if ($LASTEXITCODE -ne 0) { throw "Pre-Store package fingerprint failed." }
+if ($LASTEXITCODE -ne 0) { throw "Acceptance package fingerprint failed." }
 $packageVerification = $packageVerificationJson | ConvertFrom-Json
 $manifest = Get-Content -LiteralPath (Join-Path $stagingRoot "manifest.json") -Raw | ConvertFrom-Json
-if ([string]::IsNullOrWhiteSpace([string]$manifest.key)) { throw "Pre-Store package lost manifest.key." }
+if ([string]::IsNullOrWhiteSpace([string]$manifest.key)) { throw "Acceptance package lost manifest.key." }
 
-$zipName = "AkuBridge-$($verification.version)-prestore-unpacked.zip"
+$zipName = "AkuBridge-$($verification.version)-acceptance-unpacked.zip"
 $zipPath = Join-Path $OutputDirectory $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $stagingRoot "*") -DestinationPath $zipPath -CompressionLevel Optimal
@@ -99,11 +99,11 @@ $receipt = [ordered]@{
         dirty = $dirty
     }
 }
-$receiptPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-prestore-unpacked.receipt.json"
+$receiptPath = Join-Path $OutputDirectory "AkuBridge-$($verification.version)-acceptance-unpacked.receipt.json"
 $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8
 
 Remove-Item -LiteralPath $stagingRoot -Recurse -Force
-Write-Host "Pre-Store Bridge package: $zipPath"
+Write-Host "Acceptance Bridge package: $zipPath"
 Write-Host "Extension ID: $($identity.extensionId)"
 Write-Host "SHA256: $zipHash"
 Write-Host "Receipt: $receiptPath"

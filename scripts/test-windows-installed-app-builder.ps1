@@ -47,6 +47,20 @@ Assert-True (Test-Path -LiteralPath $ArtifactDirectory -PathType Container) "Art
 $current = Read-Json (Join-Path $ArtifactDirectory "runtime\current.json")
 $installManifest = Read-Json (Join-Path $ArtifactDirectory "install-manifest.json")
 Assert-True ($current.schemaVersion -eq 1) "Active pointer schema is unexpected."
+$release = Read-Json (Join-Path $browserRoot "release\release-manifest.json")
+$components = if ($SourceCandidate) {
+    (Read-Json (Join-Path $browserRoot "contracts\source-candidate-identity.json")).components
+} else { $release.components }
+Assert-True ($current.version -ceq $release.version -and $installManifest.version -ceq $current.version) "Installed-app version differs from release."
+Assert-NoReparsePoints $ArtifactDirectory
+$rootFiles = @("AkuBrowserLauncher.exe", "runtime/current.json")
+Assert-True (@($installManifest.rootFiles).Count -eq $rootFiles.Count) "Unexpected root file inventory."
+foreach ($relative in $rootFiles) {
+    $records = @($installManifest.rootFiles | Where-Object { $_.path -ceq $relative })
+    Assert-True ($records.Count -eq 1) "Expected exactly one root record for $relative."
+    $path = Join-Path $ArtifactDirectory $relative
+    Assert-True ((Get-Item -LiteralPath $path).Length -eq $records[0].size -and (Get-Sha256 $path) -eq $records[0].sha256) "Root file size or checksum mismatch: $relative"
+}
 if ($SourceCandidate) {
     Assert-True ($installManifest.status -eq "verification-only" -and $installManifest.installerStatus -eq "not-for-installation" -and $installManifest.signedInstaller -eq $false) "Expected a Quiet verification tuple."
 } else {
@@ -71,6 +85,10 @@ Assert-True ($manifest.windowsCaptureSplit -eq $true -and $manifest.health.port 
 Assert-True ($manifest.version -eq $current.version) "Active pointer and bundle manifest versions differ."
 Assert-True ($manifest.bridgeIdentity.profile -eq "production-app" -and $manifest.bridgeIdentity.distribution -eq "installed-app") "Bundle manifest Bridge identity is not production-app installed-app."
 Assert-True ($manifest.bridgeIdentity.runtimeLifecycle -eq "managed" -and $manifest.bridgeIdentity.runtimeAcquisition -eq "bundled-installer") "Bundle manifest Bridge lifecycle metadata is unexpected."
+$extension = Read-Json (Join-Path $versionRoot "AkuBridge\manifest.json")
+Assert-True ($manifest.bridgeVersion -ceq $components.akuBridge.version -and $manifest.bridgeContract -ceq $components.akuBridge.contractVersion) "Bundle Bridge version or contract differs from the selected tuple."
+Assert-True ($extension.version_name -ceq $components.akuBridge.version -and $extension.version -ceq $components.akuBridge.chromeVersion) "Packaged Bridge version differs from the selected tuple."
+Assert-True ($installManifest.bridgeIdentity.extensionId -ceq $manifest.bridgeIdentity.extensionId -and $installManifest.bridgeIdentity.origin -ceq $manifest.bridgeIdentity.origin) "Install provenance and bundle Bridge identities differ."
 Assert-True ($manifest.captureWorkerPath -eq "capture-worker") "Missing shared capture runtime."
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $versionRoot 'headless-worker'))) "Obsolete worker directory shipped."
 $workerEntry = "workerassets/shared/quiet-worker.mjs"
@@ -121,7 +139,8 @@ foreach ($file in @($manifest.payload)) {
     $payloadBytes += [int64]$file.size
 }
 
-Assert-NoReparsePoints $versionRoot
+$totalFiles = @(Get-ChildItem -LiteralPath $ArtifactDirectory -File -Recurse -Force).Count
+Assert-True ($totalFiles -eq $declared.Count + $rootFiles.Count + 2) "Unexpected files outside the declared installed-app payload."
 $actualPayload = @(Get-ChildItem -LiteralPath $versionRoot -Recurse -File -Force | ForEach-Object {
     $relative = Get-RelativePath $versionRoot $_.FullName
     if ($relative -ne "manifest.json") { $relative }
