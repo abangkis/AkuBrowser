@@ -24,29 +24,27 @@ this contract.
 | Knowledge/events | Reasoning structures used by the update pipeline | Operational/semantic retention |
 | Personal Memory | User-owned recall stubs and explicitly retained text | Independent of sessions/runs/Timeline |
 
-`More` and `Less` remain preference signals. A routine `More` action may
-guarantee a recall stub, but it does not imply Saved membership or a full copy.
-`Read later` copies the best bounded text available in authoritative persisted
-Timeline evidence (or stores a truthful source-dependent recall item when text
-is unavailable) and creates current Saved membership. After reading, `Keep in
-Library` creates permanent full-copy ownership without duplicating content and
-resolves Saved membership. `Done` resolves Saved membership; without an
-independent Keep claim it releases the temporary full copy and leaves a recall
-stub. Neutral Timeline results and calibration corrections do not become
-durable memory automatically.
+### Explicit collection membership (P0)
 
-The guarantee is narrow: only an explicit routine `More` submitted for a
-Timeline item that still exists after composition and belongs to a terminal
-`completed` or `partial` session may project a recall stub. `Less`/
-`Not interested` for the same final survivor retracts a recall stub that is
-proven to exist only because of that routine `More`; it does not create a
-tombstone, so a later `More` can recreate the stub. Full copies, independent
-captured/imported/manual provenance, current Saved membership, and permanent
-Keep ownership remain untouched. Less consults these current ownership claims
-rather than historical `read_later`/`mark_read` rows; after Done without Keep,
-the item may again behave as a normal recall stub. Neutral choices, calibration,
-selection corrections, AI feedback, and non-surviving candidates are
-memory-neutral.
+This matrix supersedes legacy recall visibility and projection behavior throughout
+this document. Storage tier, provenance, search matches and past actions grant
+no access by themselves. Check current claims before paging or serving detail.
+
+| Action or fixture | Saved | Library | Internal effect |
+| --- | --- | --- | --- |
+| More, Less, Locked, AI evaluation or capture | unchanged | unchanged | Preferences or operational evidence only |
+| Manual or automatic topic inclusion | unchanged | unchanged | Topic evidence only |
+| Read later, including after More or without local text | yes | unchanged | Keep source pointer if text unavailable |
+| Keep in Library after reading | no | yes | Retain one copy |
+| Read later on kept item | yes | yes | Reuse existing copy |
+| Done | no | unchanged | Release temporary copy unless independently kept |
+| Release full copy | preserve independent active Saved | no | Never expose residual recall by tier |
+| Remove or Forget | no | no | Only Forget suppresses future ingestion |
+
+Repeat each action and check membership, counts, search, direct detail and
+cleaning suggestions. Test mixed origins, stale cursors and the empty case.
+Both claims permit independent access. With neither claim an internal record
+must remain invisible even if another feature still needs its evidence.
 
 ## State model
 
@@ -68,8 +66,7 @@ Kept; historical `read_later` or `mark_read` actions never create Saved
 membership.
 
 Normal Remove physically deletes the active item, search row, content versions,
-provenance, actions, and aliases without writing a tombstone. A later routine
-`More` may therefore recreate the same source identity. Forget permanently
+provenance, actions, and aliases without writing a tombstone. A later explicit save may recreate that identity. Forget permanently
 uses the opaque Forget permanently transition: it removes raw aliases, provenance, and
 content versions, then clears all identifying fields. It preserves only the
 opaque item id, lifecycle state, timestamps, and keyed digests in
@@ -234,9 +231,9 @@ filters; a cursor cannot be reused for another query.
 
 The HTTP contract is:
 
-- `GET /api/library/items?query=&source=&tier=&publishedFrom=&publishedTo=&limit=&cursor=` lists or searches active items;
+- `GET /api/library/items?query=&source=&tier=&publishedFrom=&publishedTo=&limit=&cursor=` lists or searches active Keep items;
 - `GET /api/library/saved?query=&source=&tier=&publishedFrom=&publishedTo=&limit=&cursor=` lists only items with a current Saved claim. The equivalent `saved=true` filter on the general Library endpoint is also supported.
-- `GET /api/library/items/{id}` returns one active item, including explicitly
+- `GET /api/library/items/{id}` requires an active Saved or Keep claim and returns one item, including explicitly
   retained full text when present.
 - `GET /api/library/storage?limit=` returns a logical local-storage estimate
   plus bounded review-only recommendations. The default recommendation limit
@@ -308,12 +305,11 @@ The HTTP contract is:
 - `DELETE /api/library/items/{id}` performs the normal local Remove. It
   accepts no memory content and returns only `{removed:true,id}`. The
   Sidecar physically removes the active item and its local rows without a
-  tombstone, so matching future automatic `More` projections may recreate it.
+  tombstone, so later explicit saves may recreate it.
 - `POST /api/library/items/{id}/forget-permanently` performs the explicit
   permanent Forget action. It accepts no memory content and returns only
   `{forgotten:true,id}`. The Sidecar writes opaque keyed tombstone
-  aliases, removes the item from search, and makes matching future automatic
-  `More` projections fail closed.
+  aliases, removes the item from search, and makes future matching retention requests fail closed.
 
 `limit` is 1--50 (default 24), query text is capped at 200 Unicode characters,
 and cursors are capped at 512 characters. `publishedFrom` and `publishedTo`
@@ -323,34 +319,25 @@ metadata and optional user-kept full text, but never tombstones, HMAC digests,
 audit/provenance internals, credentials, or provider payloads. The delete
 responses do not return the removed item.
 
-## Library Search with Living Topic knowledge
+## Library search and internal evidence
 
-The top-level **Library** tab searches both active Personal Memory and current
-supported Living Topic understanding. Its first-page request uses
-`GET /api/library/items?...&includeTopicKnowledge=true`; a non-empty explicit
-query may return `topicKnowledge` separately from the ordinary `items` and
-stable `nextCursor`. Saved never requests topic knowledge, and later cursor
-pages do not repeat it.
+Library search covers current Keep claims. Saved uses current Saved claims.
+The former includeTopicKnowledge option is ignored. Topic evidence remains
+available to Living Topics through its own access paths. A shared identity or
+a match in the local search index does not imply collection membership.
+Search and lifecycle operations remain local.
 
-At most three topic results are returned. Each contains the topic identity,
-current overview, up to three supported claims, active evidence count,
-snapshot version and update time, plus a deterministic match reason. Evidence
-ids, uncertain or mixed claims, historical/partial/unavailable snapshots,
-provider payloads, and retained source text are excluded. Explicit search
-terms become bounded relevance anchors; generic-only queries produce no topic
-result. Topic knowledge may span sources, so source/tier/date filters continue
-to constrain only individual Memory items and the UI states that distinction.
+### Historical data rehearsal
 
-This remains one provider-free, read-only discovery path. It does not refresh
-an understanding, attach evidence, acknowledge notifications, create Saved or
-Keep state, or alter topic feedback. The **Add existing Memory** picker inside
-Living Topics Manage evidence remains an attachment control, not a second
-Library Search surface, and requests only Memory items.
-
-Personal Memory storage, lifecycle actions, Library FTS search, and this
-Living Topic knowledge projection do not invoke a model. Their place in the
-complete runtime cost boundary is recorded in the
-[LLM Invocation and Token Cost Reference](llm-invocation-and-token-cost.md).
+Run `python -B scripts/library_preview.py <database>` in AkuSidecar for aggregate
+counts. Run `python -B scripts/library_rehearsal.py <database>` to test logical
+partitions on a private SQLite memory copy. Both open the input read-only.
+The prototype uses views over existing evidence and checks the searchable
+subset against current claims. Ambiguous history stays internal. This is a
+rehearsal only. There is no production schema change or new retention claim.
+Rollback drops only the derived views and must never restore old content
+over a subsequent Forget. P1c requires a separate review of fresh counts,
+identity reconciliation and recovery before any application to dev data.
 
 ## Content Context v2
 
@@ -576,8 +563,7 @@ authorizes that mutation.
 
 The top-level Library view in the AkuBrowser web app is a local search client
 with distinct `Saved`, `Library`, and lazy-loaded read-only `Spring Cleaning`
-tabs. Saved lists only current Read Later membership; Library lists all active
-recall/full-copy items. Both use explicit local search, source/tier/date filters,
+tabs. Saved lists only current Read Later membership; Library lists current Keep items. Both use explicit local search, source/tier/date filters,
 stable cursor-based Load more pagination, and a detail pane. The detail pane may
 show only the returned full text and safe HTTPS source/media metadata
 references; it does not infer a reason such as “remembered because More” when
@@ -620,9 +606,7 @@ action are committed atomically. Read later, Keep in Library, Done, Release,
 Remove, and Forget permanently are also atomic. Retention claims are updated in
 the same transaction as their lifecycle mutation and are never reconstructed
 from historical action rows.
-For an eligible routine `More`, the canonical `feedback_events` row and its
-recall-stub projection, provenance, and action share one SQLite transaction;
-if projection fails, the preference row is rolled back and retry is safe.
+Routine feedback and preference learning commit together independently of memory.
 Schema migration is forward-only and additive: it runs in a transaction,
 creates the v12 tables/indexes, creates and backfills the v13 search index,
 creates the v14 retention claims and legacy full-copy Keep claims, creates the
@@ -723,11 +707,8 @@ weaker sibling-topic matches in explicit Library search.
   preserves full copy when permanent Keep ownership exists;
 - Keep then Release changes the tier and payload bytes without losing the stub;
 - retention/session deletion leaves active memory intact;
-- Less after routine More removes only a recall stub with no independent
-  provenance/retention intent, creates no tombstone, and permits a later More
-  to recreate it;
-- Remove clears local rows without a tombstone and allows a later More to
-  recreate the identity;
+- More and Less preserve independent history and never create collection entries.
+- Remove permits a later explicit save of the same identity.
 - Forget permanently clears URL/text/provenance and leaves only an opaque
   tombstone that suppresses later automatic recapture;
 - Full Reset removes active memory, content, provenance, actions, aliases, and tombstones;
