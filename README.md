@@ -142,6 +142,7 @@ submission-period extensions, and the release/judge workflow are in
 - [Personal Memory product roadmap](docs/personal-memory-roadmap.md)
 - [Living Topics Thin Slice contract](docs/living-topics-thin-slice-contract.md)
 - [Living Topics Full Stage 1 contract](docs/living-topics-full-stage-1-contract.md)
+- [Living Topics discovery and creation design](docs/living-topics-discovery-design.md)
 - [Build output retention and acceptance state](docs/build-output-lifecycle.md)
 - [Stable release checklist](docs/stable-release-checklist.md)
 - [Windows clean-machine Step 3B](docs/windows-clean-machine-3b.md)
