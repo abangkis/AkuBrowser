@@ -1,14 +1,17 @@
 # Install or update AkuBrowser on Windows
 
+[AkuBrowser](../README.md) / Windows
+
 Use Windows x64. The installer includes its own Chromium profile, internal
 AkuBridge extension, local Sidecar and reader broker. All components travel
 together. Setup runs inside AkuBrowser. Leave your personal Chrome profile alone.
 
 ## Before you start
 
-1. Choose a Windows build on the [project releases page](https://github.com/abangkis/AkuBrowser/releases).
+1. Choose a Windows installed-app build on the [project releases page](https://github.com/abangkis/AkuBrowser/releases).
    Read its release notes for prerequisites, known issues and test status.
-   A release candidate may still have open acceptance checks.
+   Two candidates can share a filename. Keep their downloads separate.
+   Check [acceptance for that build](../VALIDATION.md#which-build-do-i-have).
 2. Download `AkuBrowserSetup-<version>-windows-x64.exe` and its matching
    `.sha256` from the same release. A verification directory or source ZIP
    cannot be used for installation.
@@ -22,15 +25,17 @@ together. Setup runs inside AkuBrowser. Leave your personal Chrome profile alone
 
 ## First launch
 
-Run the verified installer and launch AkuBrowser from its shortcut. Follow
-the in-app prompts to choose a provider and enable a source. For Codex,
-install and sign in to Codex App with App Server available. For a supported
-key-based provider, use the app's credential prompt. Keep keys out of logs.
+Run the verified installer and launch AkuBrowser from its shortcut. Grant
+access only to the sources you select. When at least one has access,
+continue to provider setup. For Codex, install and sign in to Codex App
+with App Server available. For a supported key-based provider, use the
+app's credential prompt. Keep keys out of logs.
 
-Grant access only to the sources you selected. Sign in inside the app's
-browser when prompted. Wait for the source to become ready. Select **Update**
-to collect a batch, then open a Timeline item and its source. The app's
-**Update** and **Auto Update** refresh your feed. They do not install software.
+Completing setup starts the [first check](../PRODUCT.md#set-up-your-first-check).
+Sign in to each site inside AkuBrowser when prompted. Follow calibration
+if offered, then open a Timeline item and its source. For later checks,
+use **Check for updates** (**Update** in some releases). **Auto Update**
+prepares feed batches. To upgrade the app itself, use a verified installer.
 
 ## Upgrade and keep your data
 
@@ -43,7 +48,8 @@ downgrade or replace individual binaries to get past a failed upgrade.
 
 The app keeps its database under `%LOCALAPPDATA%\AkuBrowser\data` and its
 dedicated profile under `%LOCALAPPDATA%\AkuBrowser\browser-profile`. These
-directories can contain sensitive information. Keep backups private.
+directories can contain sensitive information. Repair and
+ordinary uninstall preserve the data directory. Keep backups private.
 See the [privacy policy](../PRIVACY.md) for retention and deletion.
 
 ## Troubleshooting
@@ -60,3 +66,5 @@ See the [privacy policy](../PRIVACY.md) for retention and deletion.
 For [support](https://github.com/abangkis/AkuBrowser/issues), include the
 release tag, Windows version, failing step and sanitized error. Exclude tokens,
 cookies, private articles, profiles and databases.
+
+**Next** · [Using the Timeline](../PRODUCT.md) · [Testing an installer](windows-clean-machine-3b.md)
